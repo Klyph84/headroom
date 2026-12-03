@@ -4,108 +4,142 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Headroom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
   :root {
-    --ink: #e8e6db;
+    --ink: #0c0e0a;
+    --ink2: #14160f;
+    --card: #161910;
     --yellow: #f0c419;
-    --paper: #0d0f0a;
-    --card: #171a12;
-    --muted: #8a8d7f;
-    --good: #3ddc84;
+    --paper: #f4f1e4;
+    --muted: #8a8d80;
+    --line: #2a2e24;
+    --good: #7dce6a;
     --warn: #f0c419;
-    --bad: #ff5c5c;
-    --line: #2a2e22;
+    --bad: #ff8b74;
+    --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --sans: "Source Sans 3", "Segoe UI", sans-serif;
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { background: var(--ink); color: var(--paper); }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: var(--paper);
-    color: var(--ink);
-    padding: 12px 14px 40px;
-    max-width: 640px;
+    font-family: var(--sans);
+    padding: 16px 16px 48px;
+    max-width: 480px;
     margin: 0 auto;
   }
-  header { display:flex; align-items:baseline; gap:10px; margin-bottom:16px; }
-  h1 { font-size: 1.5rem; letter-spacing: -0.02em; }
-  .tag { background: var(--yellow); color: var(--ink); font-weight:700; font-size:0.7rem; padding:2px 8px; border-radius:4px; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 14px;
-    margin-bottom: 12px;
-  }
-  label { display:block; font-size:0.72rem; font-weight:600; color:var(--muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em; }
+  header { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:18px; }
+  .brand { font-family: var(--display); font-size: 11px; letter-spacing: 0.22em; color: var(--yellow); font-weight: 600; }
+  h1 { font-family: var(--display); font-size: 2.4rem; line-height: 0.9; letter-spacing: 0.02em; font-weight: 700; }
+  .status-pill { display:flex; align-items:center; gap:6px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 0 rgba(240,196,25,0.5); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 6px rgba(240,196,25,0); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .kicker { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--yellow); font-weight: 600; margin-bottom: 6px; }
+  .area-name { font-family: var(--display); font-size: 1.9rem; line-height: 0.95; letter-spacing: 0.02em; text-transform: uppercase; }
+  .area-sub { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+  label { display:block; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
   input, select {
-    width:100%; padding:10px 12px; font-size:1rem; border:1px solid var(--line);
-    border-radius:8px; background:#0a0c08; color:var(--ink); margin-bottom:10px;
+    width: 100%; padding: 10px 12px; font-size: 1rem; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--ink); color: var(--paper); margin-bottom: 10px; font-family: inherit;
   }
-  input:read-only { color: var(--muted); }
-  .row { display:flex; gap:10px; }
-  .row > div { flex:1; }
+  input:focus, select:focus { outline: none; border-color: var(--yellow); }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
   button {
-    background: var(--ink); color: var(--paper); border:none; border-radius:8px;
-    padding:13px 18px; font-size:1rem; font-weight:700; cursor:pointer; width:100%;
+    background: var(--paper); color: var(--ink); border: none; border-radius: 10px;
+    padding: 12px 16px; font-size: 0.95rem; font-weight: 700; cursor: pointer; width: 100%; font-family: inherit;
   }
-  button:active { opacity:0.8; }
+  button:active { opacity: 0.85; }
   .btn-yellow { background: var(--yellow); color: var(--ink); }
-  .result { text-align:center; padding:16px 0 6px; }
-  .clearance { font-size:3.2rem; font-weight:800; letter-spacing:-0.03em; }
-  .clearance.good { color:var(--good); }
-  .clearance.warn { color:var(--warn); }
-  .clearance.bad { color:var(--bad); }
-  .unit { font-size:1rem; color:var(--muted); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .profile-row { display: flex; gap: 6px; margin-bottom: 12px; }
+  .profile-row button { background: #22261c; color: var(--paper); font-size: 0.8rem; font-weight: 600; padding: 10px 6px; }
+  .profile-row button.active { background: var(--yellow); color: var(--ink); }
+  .hero-num { font-family: var(--display); font-size: 5.2rem; line-height: 0.85; font-weight: 700; letter-spacing: -0.01em; }
+  .hero-num.good { color: var(--good); }
+  .hero-num.warn { color: var(--warn); }
+  .hero-num.bad { color: var(--bad); }
+  .status-word { font-family: var(--display); font-size: 1.4rem; letter-spacing: 0.12em; margin-top: 2px; }
+  .status-word.good { color: var(--good); }
+  .status-word.warn { color: var(--warn); }
+  .status-word.bad { color: var(--bad); }
+  .unit { font-size: 0.9rem; color: var(--muted); margin-top: 2px; }
   .equation {
-    font-family: ui-monospace, "SF Mono", monospace; font-size:0.8rem;
-    background:#0a0c08; border-radius:8px; padding:10px 12px; margin:10px 0;
-    line-height:1.6; white-space:pre-wrap; word-break:break-word; color:var(--muted);
+    font-family: ui-monospace, "SF Mono", monospace; font-size: 0.75rem;
+    background: var(--ink); border-radius: 8px; padding: 10px 12px; margin-top: 12px;
+    line-height: 1.55; color: var(--muted); white-space: pre-wrap;
   }
-  .meta { font-size:0.75rem; color:var(--muted); margin-top:6px; }
-  .profile-row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
-  .profile-row button {
-    width:auto; flex:1; min-width:88px; background:#24281c; color:var(--ink); font-weight:600; font-size:0.85rem;
-  }
-  .profile-row button.active { background:var(--yellow); color:var(--ink); }
-  .elev-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
-  .elev-cell { background:#0a0c08; border-radius:6px; padding:7px; text-align:center; }
-  .elev-cell .v { font-weight:700; font-size:1rem; }
-  .elev-cell .l { font-size:0.6rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
-  .elev-status { font-size:0.75rem; color:var(--muted); margin-top:8px; }
-  #map { height: 300px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px; }
-  .map-hint { font-size:0.75rem; color:var(--muted); margin-bottom:8px; line-height:1.4; }
-  .loc-btn { background: var(--yellow); color: var(--ink); margin-bottom: 10px; }
-  .current-big { text-align:center; padding:10px 0; }
-  .current-speed { font-size:2.4rem; font-weight:800; }
-  .current-dir { font-size:1.1rem; color:var(--muted); margin-top:2px; }
-  .gauge-meta { font-size:0.72rem; color:var(--muted); margin-top:6px; }
-  .paywall {
-    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82);
-    z-index:100; align-items:center; justify-content:center; padding:20px;
-  }
-  .paywall.show { display:flex; }
-  .paywall-card {
-    background: var(--card); border:1px solid var(--line); border-radius:14px;
-    padding:24px 20px; max-width:360px; width:100%; text-align:center;
-  }
-  .paywall-card h2 { font-size:1.3rem; margin-bottom:8px; }
-  .paywall-card p { font-size:0.9rem; color:var(--muted); margin-bottom:16px; line-height:1.5; }
-  .paywall-card .price { font-size:2rem; font-weight:800; color:var(--yellow); margin-bottom:16px; }
-  .locked { opacity:0.35; pointer-events:none; }
-  footer { font-size:0.68rem; color:var(--muted); margin-top:20px; line-height:1.5; }
-  .hidden { display:none !important; }
-  .adv-toggle { font-size:0.75rem; color:var(--muted); background:none; border:none; width:auto; padding:4px 0; margin-bottom:8px; text-decoration:underline; }
+  .meta { font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
+  .current-big { text-align: center; padding: 8px 0 4px; }
+  .current-speed { font-family: var(--display); font-size: 2.8rem; font-weight: 700; }
+  .current-dir { font-size: 0.9rem; color: var(--muted); }
+  #map { height: 260px; border-radius: 12px; border: 1px solid var(--line); margin: 8px 0; }
+  .elev-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; }
+  .elev-cell { background: var(--ink); border-radius: 8px; padding: 8px; text-align: center; }
+  .elev-cell .v { font-family: var(--display); font-size: 1.1rem; font-weight: 700; }
+  .elev-cell .l { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.06em; }
+  .paywall { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .paywall.show { display: flex; }
+  .paywall-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 22px; max-width: 340px; width: 100%; text-align: center; }
+  .paywall-card h2 { font-family: var(--display); font-size: 1.6rem; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .paywall-card p { font-size: 0.9rem; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+  .price { font-family: var(--display); font-size: 2.6rem; color: var(--yellow); margin-bottom: 16px; }
+  footer { font-size: 0.68rem; color: var(--muted); margin-top: 16px; line-height: 1.5; }
+  .hidden { display: none !important; }
+  .adv-toggle { background: none; color: var(--muted); font-size: 0.75rem; padding: 4px 0; margin-bottom: 6px; text-decoration: underline; width: auto; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>Headroom</h1>
-  <span class="tag">PLANNING ONLY</span>
+  <div>
+    <div class="brand">HEADROOM</div>
+    <h1>CLEARANCE</h1>
+  </div>
+  <div class="status-pill"><span class="dot"></span> Planning only</div>
 </header>
 
+<div class="card" id="areaCard">
+  <div class="kicker">Area of operations</div>
+  <div class="area-name" id="areaName">Finding the stretch</div>
+  <div class="area-sub" id="areaSub">Upper Mississippi, Lower Mississippi, Tennessee. The name follows the boat.</div>
+  <div class="row" style="margin-top:12px;">
+    <div>
+      <label>River</label>
+      <select id="river">
+        <option value="umr">Upper Miss</option>
+        <option value="lmr">Lower Miss</option>
+        <option value="tn">Tennessee</option>
+      </select>
+    </div>
+    <div>
+      <label>Mile</label>
+      <input type="number" id="mile" step="0.1" placeholder="e.g. 48.2">
+    </div>
+  </div>
+  <button class="btn-ghost" onclick="useMyLocation()">Use my location</button>
+</div>
+
+<div class="card" id="outCard">
+  <div class="kicker">Air under the bridge</div>
+  <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:12px;">
+    <div>
+      <div class="hero-num" id="clearanceVal">--</div>
+      <div class="unit">feet of air</div>
+    </div>
+    <div class="status-word" id="statusWord"></div>
+  </div>
+  <div class="equation" id="equation">Enter charted clearance and stage to compute.</div>
+  <div class="meta" id="meta"></div>
+</div>
+
 <div class="card">
+  <div class="kicker">Vessel & chart</div>
   <div class="profile-row" id="profiles"></div>
   <div class="row">
     <div>
@@ -113,89 +147,88 @@
       <input type="number" id="boatHeight" step="0.1" value="46">
     </div>
     <div>
+      <label>Safety margin (ft)</label>
+      <input type="number" id="margin" step="0.1" value="2">
+    </div>
+  </div>
+  <div class="row">
+    <div>
       <label>Charted clearance (ft)</label>
       <input type="number" id="charted" step="0.1" value="69">
     </div>
+    <div>
+      <label>Current stage / elev (ft)</label>
+      <input type="number" id="stage" step="0.01" value="354">
+    </div>
   </div>
-  <button class="adv-toggle" onclick="toggleAdvanced()">Show pool & stage details</button>
+  <button class="adv-toggle" onclick="toggleAdvanced()">Project pool & notes</button>
   <div id="advanced" class="hidden">
     <div class="row">
       <div>
-        <label>Project pool (ft)</label>
+        <label>Project pool / chart ref (ft)</label>
         <input type="number" id="projectPool" step="0.01" value="359">
       </div>
-      <div>
-        <label>Current stage (ft)</label>
-        <input type="number" id="stage" step="0.01" value="354">
-      </div>
+      <div></div>
     </div>
-    <label>Bridge name / notes</label>
-    <input type="text" id="bridgeName" placeholder="e.g. Belt Railroad, mi 317.6">
-    <label>Source & date</label>
-    <input type="text" id="source" placeholder="e.g. USACE chart 2013, ENC">
+    <label>Bridge name</label>
+    <input type="text" id="bridgeName" placeholder="e.g. Bill Emerson Memorial">
+    <label>Source</label>
+    <input type="text" id="source" placeholder="e.g. USACE chart, ENC">
   </div>
   <button class="btn-yellow" onclick="compute()">Compute clearance</button>
 </div>
 
-<div class="card" id="outCard">
-  <div class="result">
-    <div class="clearance" id="clearanceVal">--</div>
-    <div class="unit">feet under the bridge</div>
-  </div>
-  <div class="equation" id="equation">Tap compute to see the math.</div>
-  <div class="meta" id="meta"></div>
-</div>
-
 <div class="card">
-  <label>Current speed & direction</label>
+  <div class="kicker">Current</div>
   <div class="current-big">
     <div class="current-speed" id="curSpeed">--</div>
     <div class="current-dir" id="curDir">knots · set</div>
   </div>
   <div class="row">
     <div>
-      <label>USGS gauge site #</label>
-      <input type="text" id="gaugeSite" placeholder="e.g. 03609700">
+      <label>USGS gauge</label>
+      <input type="text" id="gaugeSite" placeholder="07022000">
     </div>
     <div>
-      <label>NOAA station ID</label>
-      <input type="text" id="noaaStation" placeholder="e.g. LCMM6">
+      <label>NOAA station</label>
+      <input type="text" id="noaaStation" placeholder="LCMM6">
     </div>
   </div>
   <button onclick="fetchCurrent()">Pull live current</button>
-  <div class="gauge-meta" id="gaugeMeta">Enter a USGS gauge number or NOAA station ID near your position.</div>
+  <div class="meta" id="gaugeMeta">USGS discharge or NOAA currents. Direction needs a NOAA station.</div>
 </div>
 
-<div class="card" id="terrainCard">
-  <label>Terrain & bridge pin</label>
-  <div class="map-hint">Tap the chart on the bridge to drop a pin. Depths, buoys, and markers render like Rose Point.</div>
-  <button class="loc-btn" onclick="useMyLocation()">Use my location</button>
+<div class="card">
+  <div class="kicker">Chart pin</div>
+  <div class="meta" style="margin-bottom:8px;">Tap the chart to drop a pin. OpenSeaMap marks and depths over OpenStreetMap.</div>
   <div id="map"></div>
+  <input type="hidden" id="lat">
+  <input type="hidden" id="lon">
   <button class="btn-yellow" onclick="fetchElevation()">Pull terrain around pin</button>
   <div class="elev-grid" id="elevGrid"></div>
-  <div class="elev-status" id="elevStatus">Drop a pin near the bridge approach to sample ground elevation.</div>
+  <div class="meta" id="elevStatus">Drop a pin near the bridge approach.</div>
 </div>
 
-<div class="card hidden" id="testCard">
-  <label>Golden test</label>
-  <button class="btn-yellow" onclick="runTest()">Run test — expect 28.0 ft</button>
+<div class="card">
+  <div class="kicker">Check the math</div>
+  <button class="btn-ghost" onclick="runTest()">Kentucky Lake · expect 28.0 ft</button>
   <div class="meta" id="testResult"></div>
 </div>
 
 <div class="paywall" id="paywall">
   <div class="paywall-card">
-    <h2>Unlock live currents</h2>
-    <p>Free tier includes clearance math and terrain. Live gauge feeds, NOAA currents, and flood staging alerts are in the Pro plan.</p>
-    <div class="price">$8<span style="font-size:1rem;color:var(--muted)">/mo</span></div>
-    <button class="btn-yellow" onclick="startCheckout()">Subscribe with Stripe</button>
-    <button style="background:none;color:var(--muted);margin-top:10px;font-size:0.85rem;" onclick="closePaywall()">Not now</button>
+    <div class="kicker" style="text-align:center;">Headroom Pro</div>
+    <h2>Live gauges & currents</h2>
+    <p>Clearance math and the stretch name stay free. Live USGS stage, NOAA currents, and flood staging alerts are Pro.</p>
+    <div class="price">$6<span style="font-size:1rem;color:var(--muted);">/mo</span></div>
+    <button class="btn-yellow" onclick="startCheckout()">Subscribe</button>
+    <button class="btn-ghost" style="margin-top:8px;" onclick="closePaywall()">Not now</button>
   </div>
 </div>
 
 <footer>
-  Headroom is a planning aid only. It does not replace the chart, Coast Pilot, or looking at the bridge.
-  Clearance = charted clearance − (stage − pool) − air draft. Elevation: USGS EPQS. Currents: USGS NWIS + NOAA Tides & Currents. Chart tiles: OpenSeaMap.
-  Stripe checkout requires your publishable key — replace STRIPE_PK below before going live.
+  Planning aid only. Does not replace the chart, the gauge, or looking at the bridge.
+  Clearance = charted − (stage − pool) − air draft − margin. Elevation: USGS EPQS. Currents: USGS NWIS + NOAA. Tiles: OpenStreetMap + OpenSeaMap.
 </footer>
 
 <script>
@@ -204,9 +237,96 @@ const PROFILES = [
   { name: "Bimini-up", height: 49 },
   { name: "Antenna-up", height: 52 }
 ];
+
+const AREAS = {
+  umr: [
+    { down: 0, up: 43.7, name: "Cairo gauge" },
+    { down: 43.7, up: 109.9, name: "Thebes – Cape Girardeau" },
+    { down: 109.9, up: 158.5, name: "Chester gauge" },
+    { down: 158.5, up: 185.5, name: "St. Louis gauge" },
+    { down: 185.5, up: 201.5, name: "Pool 27" },
+    { down: 201.5, up: 241.4, name: "Pool 26" },
+    { down: 241.4, up: 273.4, name: "Pool 25" },
+    { down: 273.4, up: 301.2, name: "Pool 24" },
+    { down: 301.2, up: 324.9, name: "Pool 22" },
+    { down: 324.9, up: 364.2, name: "Pool 21" },
+    { down: 364.2, up: 410.5, name: "Pool 20" },
+    { down: 410.5, up: 437.2, name: "Pool 19" },
+    { down: 437.2, up: 457.2, name: "Pool 18" },
+    { down: 457.2, up: 482.9, name: "Pool 17" },
+    { down: 482.9, up: 503.8, name: "Pool 16" },
+    { down: 503.8, up: 522.5, name: "Pool 15" },
+    { down: 522.5, up: 556.7, name: "Pool 14" },
+    { down: 556.7, up: 583.0, name: "Pool 13" },
+    { down: 583.0, up: 615.1, name: "Pool 12" },
+    { down: 615.1, up: 647.9, name: "Pool 11" },
+    { down: 647.9, up: 679.2, name: "Pool 10" },
+    { down: 679.2, up: 702.5, name: "Pool 9" },
+    { down: 702.5, up: 725.7, name: "Pool 8" },
+    { down: 725.7, up: 752.8, name: "Pool 7" },
+    { down: 752.8, up: 779.3, name: "Pool 6" },
+    { down: 779.3, up: 814.0, name: "Pool 5A" },
+    { down: 814.0, up: 836.0, name: "Pool 5" },
+    { down: 836.0, up: 853.0, name: "Pool 4" },
+    { down: 853.0, up: 857.6, name: "Pool 3" },
+    { down: 857.6, up: 867.0, name: "Pool 2" },
+    { down: 867.0, up: 879, name: "Pool 1" }
+  ],
+  lmr: [
+    { down: 0, up: 95, name: "Belle Chasse gauge" },
+    { down: 95, up: 228, name: "New Orleans gauge" },
+    { down: 228, up: 363, name: "Baton Rouge gauge" },
+    { down: 363, up: 437, name: "Natchez gauge" },
+    { down: 437, up: 554, name: "Vicksburg gauge" },
+    { down: 554, up: 663, name: "Arkansas City gauge" },
+    { down: 663, up: 734, name: "Helena gauge" },
+    { down: 734, up: 889, name: "Memphis gauge" },
+    { down: 889, up: 954, name: "New Madrid gauge" }
+  ],
+  tn: [
+    { down: 0, up: 22.4, name: "Kentucky Dam tailwater" },
+    { down: 22.4, up: 206.7, name: "Kentucky Lake" },
+    { down: 206.7, up: 259.4, name: "Pickwick Lake" },
+    { down: 259.4, up: 274.9, name: "Wilson Lake" },
+    { down: 274.9, up: 349.0, name: "Wheeler Lake" },
+    { down: 349.0, up: 424.7, name: "Guntersville Lake" },
+    { down: 424.7, up: 471.0, name: "Nickajack Lake" },
+    { down: 471.0, up: 529.9, name: "Chickamauga Lake" },
+    { down: 529.9, up: 602.3, name: "Watts Bar Lake" },
+    { down: 602.3, up: 652.2, name: "Fort Loudoun Lake" }
+  ]
+};
+
+const RIVER_LABEL = { umr: "Upper Mississippi", lmr: "Lower Mississippi", tn: "Tennessee" };
+const MILE_CAPTION = { umr: "above Cairo", lmr: "AHP", tn: "above Ohio" };
+
 let activeProfile = 0;
 let map, marker;
-const STRIPE_PK = "pk_test_YOUR_KEY_HERE"; // replace with your Stripe publishable key
+
+function areaAt(river, mile) {
+  const list = AREAS[river] || [];
+  return list.find(a => mile >= a.down && mile < a.up) || null;
+}
+
+function updateArea() {
+  const river = document.getElementById("river").value;
+  const mile = parseFloat(document.getElementById("mile").value);
+  const nameEl = document.getElementById("areaName");
+  const subEl = document.getElementById("areaSub");
+  if (isNaN(mile)) {
+    nameEl.textContent = "Enter a mile";
+    subEl.textContent = RIVER_LABEL[river] + ". The name follows the boat.";
+    return;
+  }
+  const a = areaAt(river, mile);
+  if (a) {
+    nameEl.textContent = a.name;
+    subEl.textContent = RIVER_LABEL[river] + " · mile " + mile.toFixed(1) + " " + MILE_CAPTION[river];
+  } else {
+    nameEl.textContent = "Off the book";
+    subEl.textContent = "Mile " + mile.toFixed(1) + " is outside the charted stretches on " + RIVER_LABEL[river] + ".";
+  }
+}
 
 function renderProfiles() {
   const el = document.getElementById("profiles");
@@ -215,7 +335,7 @@ function renderProfiles() {
     const b = document.createElement("button");
     b.textContent = p.name + " (" + p.height + "')";
     if (i === activeProfile) b.classList.add("active");
-    b.onclick = () => { activeProfile = i; document.getElementById("boatHeight").value = p.height; renderProfiles(); };
+    b.onclick = () => { activeProfile = i; document.getElementById("boatHeight").value = p.height; renderProfiles(); compute(); };
     el.appendChild(b);
   });
 }
@@ -224,35 +344,15 @@ function toggleAdvanced() {
   document.getElementById("advanced").classList.toggle("hidden");
 }
 
-function initMap() {
-  map = L.map("map", { zoomControl: true }).setView([35.96, -88.85], 11);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: "&copy; OpenStreetMap", maxZoom: 19
-  }).addTo(map);
-  L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", {
-    attribution: "&copy; OpenSeaMap", maxZoom: 18
-  }).addTo(map);
-  map.on("click", function(e) { setPin(e.latlng.lat, e.latlng.lng); });
+function band(ft) {
+  if (ft >= 10) return "good";
+  if (ft >= 3) return "warn";
+  return "bad";
 }
-
-function setPin(lat, lon) {
-  document.getElementById("lat").value = lat.toFixed(4);
-  document.getElementById("lon").value = lon.toFixed(4);
-  if (marker) marker.setLatLng([lat, lon]);
-  else marker = L.marker([lat, lon]).addTo(map);
-  map.setView([lat, lon], Math.max(map.getZoom(), 14));
-}
-
-function useMyLocation() {
-  if (!navigator.geolocation) {
-    document.getElementById("elevStatus").textContent = "Geolocation not available.";
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(function(pos) {
-    setPin(pos.coords.latitude, pos.coords.longitude);
-  }, function() {
-    document.getElementById("elevStatus").textContent = "Location denied — tap the map on the bridge instead.";
-  });
+function word(ft) {
+  if (ft >= 10) return "ROOM";
+  if (ft >= 3) return "CLOSE";
+  return "NO ROOM";
 }
 
 function compute() {
@@ -260,24 +360,63 @@ function compute() {
   const stage = parseFloat(document.getElementById("stage").value);
   const pool = parseFloat(document.getElementById("projectPool").value);
   const boat = parseFloat(document.getElementById("boatHeight").value);
+  const margin = parseFloat(document.getElementById("margin").value) || 0;
   const name = document.getElementById("bridgeName").value || "Bridge";
-  const source = document.getElementById("source").value || "unspecified source";
+  const source = document.getElementById("source").value || "";
+  const el = document.getElementById("clearanceVal");
+  const sw = document.getElementById("statusWord");
   if ([charted, stage, pool, boat].some(v => isNaN(v))) {
-    document.getElementById("clearanceVal").textContent = "err";
-    document.getElementById("equation").textContent = "All four numbers are required.";
+    el.textContent = "--";
+    el.className = "hero-num";
+    sw.textContent = "";
+    document.getElementById("equation").textContent = "Charted clearance, stage, project pool, and air draft are required.";
     return;
   }
   const delta = stage - pool;
-  const clearance = charted - delta - boat;
-  const el = document.getElementById("clearanceVal");
-  el.textContent = clearance.toFixed(1);
-  el.className = "clearance " + (clearance >= 10 ? "good" : clearance >= 3 ? "warn" : "bad");
+  const raw = charted - delta - boat;
+  const usable = raw - margin;
+  const b = band(usable);
+  el.textContent = usable.toFixed(1);
+  el.className = "hero-num " + b;
+  sw.textContent = word(usable);
+  sw.className = "status-word " + b;
   const adj = -delta;
   const sign = adj >= 0 ? "+" : "−";
   document.getElementById("equation").textContent =
-    charted + " (charted)\n" + sign + " " + Math.abs(adj).toFixed(2) + " (pool " + pool + " − stage " + stage + ")\n" +
-    "− " + boat + " (air draft: " + PROFILES[activeProfile].name + ")\n= " + clearance.toFixed(1) + " ft";
-  document.getElementById("meta").textContent = name + " · " + source + " · " + PROFILES[activeProfile].name;
+    charted + "  charted\n" +
+    sign + " " + Math.abs(adj).toFixed(2) + "  (pool " + pool + " − stage " + stage + ")\n" +
+    "− " + boat + "  air draft · " + PROFILES[activeProfile].name + "\n" +
+    "− " + margin.toFixed(1) + "  safety margin\n" +
+    "= " + usable.toFixed(1) + " ft usable";
+  document.getElementById("meta").textContent = name + (source ? " · " + source : "") + " · " + PROFILES[activeProfile].name;
+}
+
+function initMap() {
+  map = L.map("map", { zoomControl: true }).setView([36.12, -89.60], 11);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 19 }).addTo(map);
+  L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { attribution: "&copy; OpenSeaMap", maxZoom: 18 }).addTo(map);
+  map.on("click", function(e) { setPin(e.latlng.lat, e.latlng.lng); });
+}
+
+function setPin(lat, lon) {
+  document.getElementById("lat").value = lat.toFixed(5);
+  document.getElementById("lon").value = lon.toFixed(5);
+  if (marker) marker.setLatLng([lat, lon]);
+  else marker = L.marker([lat, lon]).addTo(map);
+  map.setView([lat, lon], Math.max(map.getZoom(), 13));
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) {
+    document.getElementById("areaSub").textContent = "Location not available. Enter the mile.";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    setPin(pos.coords.latitude, pos.coords.longitude);
+    document.getElementById("areaSub").textContent = "Fix " + pos.coords.latitude.toFixed(4) + ", " + pos.coords.longitude.toFixed(4) + ". Enter the river mile — the stretch names itself.";
+  }, function() {
+    document.getElementById("areaSub").textContent = "Location denied. Enter the mile.";
+  });
 }
 
 async function fetchElevation() {
@@ -287,7 +426,7 @@ async function fetchElevation() {
   const grid = document.getElementById("elevGrid");
   grid.innerHTML = "";
   if (isNaN(lat) || isNaN(lon)) { status.textContent = "Drop a pin on the map first."; return; }
-  status.textContent = "Sampling 3x3 grid...";
+  status.textContent = "Sampling…";
   const offsets = [-0.001, 0, 0.001];
   const cells = [];
   for (const dlat of offsets) for (const dlon of offsets) cells.push({ lat: lat + dlat, lon: lon + dlon });
@@ -302,13 +441,12 @@ async function fetchElevation() {
     results.forEach((ft, i) => {
       const cell = document.createElement("div");
       cell.className = "elev-cell";
-      cell.innerHTML = '<div class="v">' + ft.toFixed(1) + '</div><div class="l">' + labels[i] + '</div>';
+      cell.innerHTML = '<div class="v">' + ft.toFixed(0) + '</div><div class="l">' + labels[i] + '</div>';
       grid.appendChild(cell);
     });
-    const minFt = Math.min(...results), maxFt = Math.max(...results);
-    status.textContent = "Pin " + results[4].toFixed(1) + " ft · range " + minFt.toFixed(1) + " – " + maxFt.toFixed(1) + " ft. Compare to water stage for flood staging.";
+    status.textContent = "Pin " + results[4].toFixed(0) + " ft · range " + Math.min(...results).toFixed(0) + "–" + Math.max(...results).toFixed(0) + " ft.";
   } catch (e) {
-    status.textContent = "Elevation fetch failed — endpoint may be down. Try again shortly.";
+    status.textContent = "Elevation fetch failed. Try again.";
   }
 }
 
@@ -316,8 +454,8 @@ async function fetchCurrent() {
   const site = document.getElementById("gaugeSite").value.trim();
   const station = document.getElementById("noaaStation").value.trim();
   const meta = document.getElementById("gaugeMeta");
-  if (!site && !station) { meta.textContent = "Enter a USGS gauge number or NOAA station ID."; return; }
-  meta.textContent = "Fetching...";
+  if (!site && !station) { meta.textContent = "Enter a USGS gauge or NOAA station."; return; }
+  meta.textContent = "Fetching…";
   try {
     if (site) {
       const url = "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=" + site + "&parameterCd=00060,00065&siteStatus=active";
@@ -331,11 +469,10 @@ async function fetchCurrent() {
         if (code === "00060") flow = v;
         if (code === "00065") stage = v;
       });
-      // rough drift estimate from discharge (cfs) — placeholder scaling, replace with rating curve
       const driftKn = flow ? Math.min(flow / 50000, 4).toFixed(1) : "--";
       document.getElementById("curSpeed").textContent = driftKn;
       document.getElementById("curDir").textContent = "knots est · USGS " + site + (stage ? " · stage " + stage.toFixed(1) + " ft" : "");
-      meta.textContent = "Discharge " + (flow ? flow.toFixed(0) + " cfs" : "n/a") + " from USGS NWIS. Direction not provided by this gauge — pair with a NOAA station for set.";
+      meta.textContent = "Discharge " + (flow ? flow.toFixed(0) + " cfs" : "n/a") + ". Direction needs a NOAA station.";
     } else if (station) {
       const url = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&range=24&station=" + station + "&product=currents&units=english&time_zone=lst&format=json";
       const res = await fetch(url);
@@ -344,13 +481,13 @@ async function fetchCurrent() {
         const cur = data.current[data.current.length - 1];
         document.getElementById("curSpeed").textContent = parseFloat(cur.v).toFixed(1);
         document.getElementById("curDir").textContent = "knots · set " + cur.s + "° true · NOAA " + station;
-        meta.textContent = "Latest observation " + cur.t + ".";
+        meta.textContent = "Latest " + cur.t + ".";
       } else {
-        meta.textContent = "No current data returned for station " + station + ".";
+        meta.textContent = "No current data for " + station + ".";
       }
     }
   } catch (e) {
-    meta.textContent = "Current fetch failed — check the ID or try again shortly.";
+    meta.textContent = "Fetch failed. Check the ID.";
   }
 }
 
@@ -359,28 +496,36 @@ function runTest() {
   document.getElementById("stage").value = 354;
   document.getElementById("projectPool").value = 359;
   document.getElementById("boatHeight").value = 46;
+  document.getElementById("margin").value = 0;
+  document.getElementById("river").value = "tn";
+  document.getElementById("mile").value = 100;
   activeProfile = 0;
   renderProfiles();
+  updateArea();
   compute();
   const v = parseFloat(document.getElementById("clearanceVal").textContent);
   const r = document.getElementById("testResult");
   if (Math.abs(v - 28.0) < 0.05) {
-    r.innerHTML = '<span style="color:var(--good);font-weight:700">PASS</span> — got ' + v.toFixed(1) + ' ft, expected 28.0 ft.';
+    r.innerHTML = '<span style="color:var(--good);font-weight:700">PASS</span> — 28.0 ft. Low water adds air.';
   } else {
-    r.innerHTML = '<span style="color:var(--bad);font-weight:700">FAIL</span> — got ' + v.toFixed(1) + ' ft, expected 28.0 ft.';
+    r.innerHTML = '<span style="color:var(--bad);font-weight:700">FAIL</span> — got ' + v.toFixed(1) + ' ft, expected 28.0.';
   }
 }
 
 function startCheckout() {
-  // Stripe Checkout scaffolding — replace STRIPE_PK and wire your backend endpoint
-  alert("Stripe checkout placeholder. Set your publishable key (STRIPE_PK) and point this to your backend /create-checkout-session endpoint.");
+  alert("Stripe checkout needs your publishable key and a backend session endpoint.");
 }
 function closePaywall() { document.getElementById("paywall").classList.remove("show"); }
+
+document.getElementById("river").addEventListener("change", updateArea);
+document.getElementById("mile").addEventListener("input", updateArea);
+["charted","stage","projectPool","boatHeight","margin"].forEach(id => {
+  document.getElementById(id).addEventListener("input", compute);
+});
 
 renderProfiles();
 compute();
 initMap();
-// Uncomment to show paywall on load: document.getElementById("paywall").classList.add("show");
 </script>
 </body>
 </html>
