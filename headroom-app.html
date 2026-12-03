@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Headroom</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
   :root {
     --ink: #14160f;
@@ -69,6 +71,9 @@
   .elev-cell .v { font-weight:700; font-size:1.1rem; }
   .elev-cell .l { font-size:0.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
   .elev-status { font-size:0.78rem; color:var(--muted); margin-top:8px; }
+  #map { height: 320px; border-radius: 10px; border: 1px solid #ddd9c8; margin-bottom: 10px; }
+  .map-hint { font-size:0.78rem; color:var(--muted); margin-bottom:8px; }
+  .loc-btn { background: var(--yellow); color: var(--ink); margin-bottom: 10px; }
   footer { font-size:0.72rem; color:var(--muted); margin-top:24px; line-height:1.5; }
 </style>
 </head>
@@ -118,15 +123,18 @@
 </div>
 
 <div class="card">
-  <label>Terrain profile (USGS elevation)</label>
+  <label>Terrain & bridge pin (OpenSeaMap)</label>
+  <div class="map-hint">Tap the map on or near the bridge to drop a pin. Pinch to zoom. Depths, buoys, and channel markers show like your Rose Point charts.</div>
+  <button class="loc-btn" onclick="useMyLocation()">Use my location</button>
+  <div id="map"></div>
   <div class="row">
     <div>
       <label>Latitude</label>
-      <input type="number" id="lat" step="0.0001" placeholder="e.g. 35.1234">
+      <input type="number" id="lat" step="0.0001" placeholder="auto-filled by pin" readonly>
     </div>
     <div>
       <label>Longitude</label>
-      <input type="number" id="lon" step="0.0001" placeholder="e.g. -90.1234">
+      <input type="number" id="lon" step="0.0001" placeholder="auto-filled by pin" readonly>
     </div>
   </div>
   <button onclick="fetchElevation()" style="background:var(--yellow);color:var(--ink);">Pull terrain around pin</button>
@@ -144,7 +152,7 @@
   Headroom is a planning aid only. It does not replace the chart, Coast Pilot, or looking at the bridge.
   Clearance now = charted clearance − (current stage − project pool) − air draft.
   Stage below pool adds clearance; stage above pool removes it. Always leave margin for squat, pitch, and wires.
-  Elevation data from USGS The National Map via the public EPQS endpoint.
+  Elevation data from USGS The National Map via the public EPQS endpoint. Chart tiles from OpenSeaMap.
 </footer>
 
 <script>
@@ -154,6 +162,7 @@ const PROFILES = [
   { name: "Antenna-up", height: 52 }
 ];
 let activeProfile = 0;
+let map, marker;
 
 function renderProfiles() {
   const el = document.getElementById("profiles");
@@ -164,6 +173,41 @@ function renderProfiles() {
     if (i === activeProfile) b.classList.add("active");
     b.onclick = () => { activeProfile = i; document.getElementById("boatHeight").value = p.height; renderProfiles(); };
     el.appendChild(b);
+  });
+}
+
+function initMap() {
+  map = L.map("map").setView([35.96, -88.85], 11);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors",
+    maxZoom: 19
+  }).addTo(map);
+  L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenSeaMap contributors",
+    maxZoom: 18
+  }).addTo(map);
+  map.on("click", function(e) {
+    setPin(e.latlng.lat, e.latlng.lng);
+  });
+}
+
+function setPin(lat, lon) {
+  document.getElementById("lat").value = lat.toFixed(4);
+  document.getElementById("lon").value = lon.toFixed(4);
+  if (marker) marker.setLatLng([lat, lon]);
+  else marker = L.marker([lat, lon]).addTo(map);
+  map.setView([lat, lon], Math.max(map.getZoom(), 14));
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) {
+    document.getElementById("elevStatus").textContent = "Geolocation not available on this device.";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    setPin(pos.coords.latitude, pos.coords.longitude);
+  }, function() {
+    document.getElementById("elevStatus").textContent = "Location denied — tap the map on the bridge instead.";
   });
 }
 
@@ -204,7 +248,7 @@ async function fetchElevation() {
   grid.innerHTML = "";
 
   if (isNaN(lat) || isNaN(lon)) {
-    status.textContent = "Enter latitude and longitude first.";
+    status.textContent = "Drop a pin on the map first.";
     return;
   }
 
@@ -262,6 +306,7 @@ function runTest() {
 
 renderProfiles();
 compute();
+initMap();
 </script>
 </body>
 </html>
