@@ -219,10 +219,10 @@ async function fetchElevation() {
 
   try {
     const results = await Promise.all(cells.map(async (c) => {
-      const url = "https://nationalmap.gov/epqs/pqs.php?x=" + c.lon + "&y=" + c.lat + "&units=Meters&output=json";
+      const url = "https://epqs.nationalmap.gov/v1/json?x=" + c.lon + "&y=" + c.lat + "&units=Meters&output=json";
       const res = await fetch(url);
       const data = await res.json();
-      const elevM = data.USGS_Elevation_Point_Query_Service.Elevation_Query.Elevation;
+      const elevM = data.value;
       return elevM * 3.28084;
     }));
 
