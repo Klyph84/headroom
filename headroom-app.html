@@ -75,9 +75,6 @@
     line-height: 1.55; color: var(--muted); white-space: pre-wrap;
   }
   .meta { font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
-  .current-big { text-align: center; padding: 8px 0 4px; }
-  .current-speed { font-family: var(--display); font-size: 2.8rem; font-weight: 700; }
-  .current-dir { font-size: 0.9rem; color: var(--muted); }
   #map { height: 260px; border-radius: 12px; border: 1px solid var(--line); margin: 8px 0; }
   .elev-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; }
   .elev-cell { background: var(--ink); border-radius: 8px; padding: 8px; text-align: center; }
@@ -179,26 +176,6 @@
 </div>
 
 <div class="card">
-  <div class="kicker">Current</div>
-  <div class="current-big">
-    <div class="current-speed" id="curSpeed">--</div>
-    <div class="current-dir" id="curDir">knots · set</div>
-  </div>
-  <div class="row">
-    <div>
-      <label>USGS gauge</label>
-      <input type="text" id="gaugeSite" placeholder="07022000">
-    </div>
-    <div>
-      <label>NOAA station</label>
-      <input type="text" id="noaaStation" placeholder="LCMM6">
-    </div>
-  </div>
-  <button onclick="fetchCurrent()">Pull live current</button>
-  <div class="meta" id="gaugeMeta">USGS discharge or NOAA currents. Direction needs a NOAA station.</div>
-</div>
-
-<div class="card">
   <div class="kicker">Chart pin</div>
   <div class="meta" style="margin-bottom:8px;">Tap the chart to drop a pin. OpenSeaMap marks and depths over OpenStreetMap.</div>
   <div id="map"></div>
@@ -218,8 +195,8 @@
 <div class="paywall" id="paywall">
   <div class="paywall-card">
     <div class="kicker" style="text-align:center;">Headroom Pro</div>
-    <h2>Live gauges & currents</h2>
-    <p>Clearance math and the stretch name stay free. Live USGS stage, NOAA currents, and flood staging alerts are Pro.</p>
+    <h2>Live gauges</h2>
+    <p>Clearance math and the stretch name stay free. Live USGS stage and flood staging alerts are Pro.</p>
     <div class="price">$6<span style="font-size:1rem;color:var(--muted);">/mo</span></div>
     <button class="btn-yellow" onclick="startCheckout()">Subscribe</button>
     <button class="btn-ghost" style="margin-top:8px;" onclick="closePaywall()">Not now</button>
@@ -228,7 +205,7 @@
 
 <footer>
   Planning aid only. Does not replace the chart, the gauge, or looking at the bridge.
-  Clearance = charted − (stage − pool) − air draft − margin. Elevation: USGS EPQS. Currents: USGS NWIS + NOAA. Tiles: OpenStreetMap + OpenSeaMap.
+  Clearance = charted − (stage − pool) − air draft − margin. Elevation: USGS EPQS. Tiles: OpenStreetMap + OpenSeaMap.
 </footer>
 
 <script>
@@ -447,47 +424,6 @@ async function fetchElevation() {
     status.textContent = "Pin " + results[4].toFixed(0) + " ft · range " + Math.min(...results).toFixed(0) + "–" + Math.max(...results).toFixed(0) + " ft.";
   } catch (e) {
     status.textContent = "Elevation fetch failed. Try again.";
-  }
-}
-
-async function fetchCurrent() {
-  const site = document.getElementById("gaugeSite").value.trim();
-  const station = document.getElementById("noaaStation").value.trim();
-  const meta = document.getElementById("gaugeMeta");
-  if (!site && !station) { meta.textContent = "Enter a USGS gauge or NOAA station."; return; }
-  meta.textContent = "Fetching…";
-  try {
-    if (site) {
-      const url = "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=" + site + "&parameterCd=00060,00065&siteStatus=active";
-      const res = await fetch(url);
-      const data = await res.json();
-      const ts = data.value.timeSeries;
-      let flow = null, stage = null;
-      ts.forEach(t => {
-        const code = t.variable.variableCode[0].value;
-        const v = parseFloat(t.values[0].value[0].value);
-        if (code === "00060") flow = v;
-        if (code === "00065") stage = v;
-      });
-      const driftKn = flow ? Math.min(flow / 50000, 4).toFixed(1) : "--";
-      document.getElementById("curSpeed").textContent = driftKn;
-      document.getElementById("curDir").textContent = "knots est · USGS " + site + (stage ? " · stage " + stage.toFixed(1) + " ft" : "");
-      meta.textContent = "Discharge " + (flow ? flow.toFixed(0) + " cfs" : "n/a") + ". Direction needs a NOAA station.";
-    } else if (station) {
-      const url = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&range=24&station=" + station + "&product=currents&units=english&time_zone=lst&format=json";
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.current && data.current.length) {
-        const cur = data.current[data.current.length - 1];
-        document.getElementById("curSpeed").textContent = parseFloat(cur.v).toFixed(1);
-        document.getElementById("curDir").textContent = "knots · set " + cur.s + "° true · NOAA " + station;
-        meta.textContent = "Latest " + cur.t + ".";
-      } else {
-        meta.textContent = "No current data for " + station + ".";
-      }
-    }
-  } catch (e) {
-    meta.textContent = "Fetch failed. Check the ID.";
   }
 }
 
