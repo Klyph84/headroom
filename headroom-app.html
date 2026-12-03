@@ -64,6 +64,11 @@
   .profile-row button.active { background:var(--ink); color:var(--yellow); }
   .test-pass { color:var(--good); font-weight:700; }
   .test-fail { color:var(--bad); font-weight:700; }
+  .elev-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+  .elev-cell { background:#f0efe6; border-radius:6px; padding:8px; text-align:center; }
+  .elev-cell .v { font-weight:700; font-size:1.1rem; }
+  .elev-cell .l { font-size:0.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .elev-status { font-size:0.78rem; color:var(--muted); margin-top:8px; }
   footer { font-size:0.72rem; color:var(--muted); margin-top:24px; line-height:1.5; }
 </style>
 </head>
@@ -98,7 +103,7 @@
   </div>
   <label>Bridge name / notes</label>
   <input type="text" id="bridgeName" placeholder="e.g. Belt Railroad, mi 317.6">
-  <label>Source &amp; date</label>
+  <label>Source & date</label>
   <input type="text" id="source" placeholder="e.g. USACE chart 2013, ENC">
   <button onclick="compute()">Compute clearance</button>
 </div>
@@ -113,6 +118,23 @@
 </div>
 
 <div class="card">
+  <label>Terrain profile (USGS elevation)</label>
+  <div class="row">
+    <div>
+      <label>Latitude</label>
+      <input type="number" id="lat" step="0.0001" placeholder="e.g. 35.1234">
+    </div>
+    <div>
+      <label>Longitude</label>
+      <input type="number" id="lon" step="0.0001" placeholder="e.g. -90.1234">
+    </div>
+  </div>
+  <button onclick="fetchElevation()" style="background:var(--yellow);color:var(--ink);">Pull terrain around pin</button>
+  <div class="elev-grid" id="elevGrid"></div>
+  <div class="elev-status" id="elevStatus">Drop a pin near the bridge approach to sample ground elevation in a 3x3 grid.</div>
+</div>
+
+<div class="card">
   <label>Golden test (Route 20 fixture)</label>
   <button onclick="runTest()" style="background:var(--yellow);color:var(--ink);">Run test — expect 28.0 ft</button>
   <div class="meta" id="testResult"></div>
@@ -122,6 +144,7 @@
   Headroom is a planning aid only. It does not replace the chart, Coast Pilot, or looking at the bridge.
   Clearance now = charted clearance − (current stage − project pool) − air draft.
   Stage below pool adds clearance; stage above pool removes it. Always leave margin for squat, pitch, and wires.
+  Elevation data from USGS The National Map via the public EPQS endpoint.
 </footer>
 
 <script>
@@ -171,6 +194,53 @@ function compute() {
 
   document.getElementById("meta").textContent =
     name + " · " + source + " · profile: " + PROFILES[activeProfile].name;
+}
+
+async function fetchElevation() {
+  const lat = parseFloat(document.getElementById("lat").value);
+  const lon = parseFloat(document.getElementById("lon").value);
+  const status = document.getElementById("elevStatus");
+  const grid = document.getElementById("elevGrid");
+  grid.innerHTML = "";
+
+  if (isNaN(lat) || isNaN(lon)) {
+    status.textContent = "Enter latitude and longitude first.";
+    return;
+  }
+
+  status.textContent = "Sampling 3x3 grid around pin...";
+  const offsets = [-0.001, 0, 0.001];
+  const cells = [];
+  for (const dlat of offsets) {
+    for (const dlon of offsets) {
+      cells.push({ lat: lat + dlat, lon: lon + dlon });
+    }
+  }
+
+  try {
+    const results = await Promise.all(cells.map(async (c) => {
+      const url = "https://nationalmap.gov/epqs/pqs.php?x=" + c.lon + "&y=" + c.lat + "&units=Meters&output=json";
+      const res = await fetch(url);
+      const data = await res.json();
+      const elevM = data.USGS_Elevation_Point_Query_Service.Elevation_Query.Elevation;
+      return elevM * 3.28084;
+    }));
+
+    const labels = ["NW", "N", "NE", "W", "PIN", "E", "SW", "S", "SE"];
+    results.forEach((ft, i) => {
+      const cell = document.createElement("div");
+      cell.className = "elev-cell";
+      cell.innerHTML = '<div class="v">' + ft.toFixed(1) + '</div><div class="l">' + labels[i] + ' ft</div>';
+      grid.appendChild(cell);
+    });
+
+    const pinFt = results[4];
+    const minFt = Math.min(...results);
+    const maxFt = Math.max(...results);
+    status.textContent = "Pin elevation " + pinFt.toFixed(1) + " ft · range " + minFt.toFixed(1) + " – " + maxFt.toFixed(1) + " ft across grid. Compare high ground to water stage for flood staging.";
+  } catch (e) {
+    status.textContent = "Elevation fetch failed — the EPQS endpoint may be down or blocked. Try again shortly.";
+  }
 }
 
 function runTest() {
