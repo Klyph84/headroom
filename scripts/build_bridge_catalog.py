@@ -191,53 +191,48 @@ def build_pool_station_catalog() -> tuple[list[dict[str, Any]], list[str]]:
             for location in locations
             if location.get("name")
         }
-        for pattern in (r".*\.Pool\.Elev\.Inst\..*", r".*\.Stage\.Inst\..*"):
-            try:
-                series_entries = cwms_catalog_entries("TIMESERIES", office, pattern)
-            except (OSError, TimeoutError, ValueError, RuntimeError) as error:
-                message = (
-                    f"CWMS TIMESERIES catalog unavailable for {office} "
-                    f"({pattern}): {error}"
-                )
-                print(message, flush=True)
-                errors.append(message)
+        pattern = r".*\.Pool\.Elev\.Inst\..*"
+        try:
+            series_entries = cwms_catalog_entries("TIMESERIES", office, pattern)
+        except (OSError, TimeoutError, ValueError, RuntimeError) as error:
+            message = (
+                f"CWMS TIMESERIES catalog unavailable for {office} "
+                f"({pattern}): {error}"
+            )
+            print(message, flush=True)
+            errors.append(message)
+            continue
+        for series in series_entries:
+            series_name = str(series.get("name") or "")
+            location_name = series_name.split(".", 1)[0]
+            location = locations_by_name.get(location_name)
+            if not location:
                 continue
-            for series in series_entries:
-                series_name = str(series.get("name") or "")
-                location_name = series_name.split(".", 1)[0]
-                location = locations_by_name.get(location_name)
-                if not location:
-                    continue
-                latitude = first_finite_number(
-                    location.get("latitude"), location.get("published-latitude")
-                )
-                longitude = first_finite_number(
-                    location.get("longitude"), location.get("published-longitude")
-                )
-                if latitude is None or longitude is None:
-                    continue
-                station_type = (
-                    "pool"
-                    if ".Pool.Elev.Inst." in series_name
-                    else "stage"
-                )
-                key = (office, series_name)
-                stations[key] = {
-                    "office": office,
-                    "series": series_name,
-                    "name": str(
-                        location.get("public-name")
-                        or location.get("long-name")
-                        or location_name
-                    ),
-                    "latitude": latitude,
-                    "longitude": longitude,
-                    "kind": station_type,
-                    "verticalDatum": str(
-                        location.get("vertical-datum") or ""
-                    ).strip()
-                    or None,
-                }
+            latitude = first_finite_number(
+                location.get("latitude"), location.get("published-latitude")
+            )
+            longitude = first_finite_number(
+                location.get("longitude"), location.get("published-longitude")
+            )
+            if latitude is None or longitude is None:
+                continue
+            key = (office, series_name)
+            stations[key] = {
+                "office": office,
+                "series": series_name,
+                "name": str(
+                    location.get("public-name")
+                    or location.get("long-name")
+                    or location_name
+                ),
+                "latitude": latitude,
+                "longitude": longitude,
+                "kind": "pool",
+                "verticalDatum": str(
+                    location.get("vertical-datum") or ""
+                ).strip()
+                or None,
+            }
     return (
         sorted(stations.values(), key=lambda station: (station["office"], station["series"])),
         errors,
