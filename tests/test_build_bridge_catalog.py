@@ -102,7 +102,7 @@ class BridgeCatalogTests(unittest.TestCase):
             patch(
                 "scripts.build_bridge_catalog.cwms_catalog_entries",
                 side_effect=catalog_entries,
-            ),
+            ) as catalog_entries_mock,
         ):
             stations, errors = build_pool_station_catalog()
 
@@ -110,6 +110,14 @@ class BridgeCatalogTests(unittest.TestCase):
         self.assertEqual(stations[0]["office"], "GOOD")
         self.assertEqual(len(errors), 1)
         self.assertIn("BAD", errors[0])
+        self.assertEqual(
+            [
+                call.args[2]
+                for call in catalog_entries_mock.call_args_list
+                if call.args[0] == "TIMESERIES"
+            ],
+            [r".*\.Pool\.Elev\.Inst\..*"],
+        )
 
 
 if __name__ == "__main__":
