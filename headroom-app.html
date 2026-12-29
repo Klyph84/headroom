@@ -88,6 +88,8 @@
   .price { font-family: var(--display); font-size: 2.6rem; color: var(--yellow); margin-bottom: 16px; }
   footer { font-size: 0.68rem; color: var(--muted); margin-top: 16px; line-height: 1.5; }
   .hidden { display: none !important; }
+  .bridge-item { background: var(--ink); border-radius: 8px; padding: 10px; margin-bottom: 6px; cursor: pointer; }
+  .bridge-item:active { opacity: 0.8; }
   .adv-toggle { background: none; color: var(--muted); font-size: 0.75rem; padding: 4px 0; margin-bottom: 6px; text-decoration: underline; width: auto; }
 </style>
 </head>
@@ -120,6 +122,12 @@
     </div>
   </div>
   <button class="btn-ghost" onclick="useMyLocation()">Use my location</button>
+</div>
+
+<div class="card" id="nearbyCard">
+  <div class="kicker">Bridges within 50 miles</div>
+  <button class="btn-yellow" onclick="useMyLocationForBridges()">Find bridges near me</button>
+  <div id="bridgeList" style="margin-top:10px;"></div>
 </div>
 
 <div class="card" id="outCard">
@@ -209,6 +217,62 @@
 </footer>
 
 <script>
+const BRIDGES = [
+  { name: "Kentucky Dam", river: "tn", mile: 22.4, lat: 37.013, lon: -88.269, clearance: 65 },
+  { name: "US 79 / Clifton Hwy", river: "tn", mile: 48.0, lat: 36.889, lon: -88.041, clearance: 55 },
+  { name: "Alvin C. York Bridge", river: "tn", mile: 67.5, lat: 36.672, lon: -88.012, clearance: 62 },
+  { name: "I-40 Bridge (Benton)", river: "tn", mile: 100.0, lat: 36.150, lon: -88.250, clearance: 70 },
+  { name: "US 70 Bridge", river: "tn", mile: 135.0, lat: 35.850, lon: -88.100, clearance: 58 },
+  { name: "Pickwick Landing Dam", river: "tn", mile: 206.7, lat: 35.064, lon: -88.249, clearance: 52 },
+  { name: "Cairo Bridge (US 60/62)", river: "umr", mile: 0.0, lat: 37.006, lon: -89.178, clearance: 45 },
+  { name: "Cape Girardeau Bridge", river: "umr", mile: 52.0, lat: 37.303, lon: -89.518, clearance: 68 },
+  { name: "Chester Bridge", river: "umr", mile: 109.9, lat: 37.903, lon: -89.836, clearance: 60 },
+  { name: "St. Louis Chain of Rocks", river: "umr", mile: 185.0, lat: 38.758, lon: -90.181, clearance: 55 },
+  { name: "Eads Bridge", river: "umr", mile: 180.0, lat: 38.629, lon: -90.183, clearance: 48 },
+  { name: "Memphis I-40 Bridge", river: "lmr", mile: 734.0, lat: 35.149, lon: -90.058, clearance: 65 },
+  { name: "Hernando de Soto Bridge", river: "lmr", mile: 736.6, lat: 35.155, lon: -90.065, clearance: 60 },
+  { name: "Vicksburg Bridge", river: "lmr", mile: 437.0, lat: 32.352, lon: -90.877, clearance: 55 },
+  { name: "Natchez Bridge", river: "lmr", mile: 363.0, lat: 31.560, lon: -91.403, clearance: 50 },
+  { name: "Pekin Bridge", river: "il", mile: 152.0, lat: 40.567, lon: -89.640, clearance: 52 },
+  { name: "Peoria Bridge", river: "il", mile: 162.0, lat: 40.693, lon: -89.589, clearance: 48 }
+];
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 3958.8;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function showNearbyBridges(lat, lon) {
+  const nearby = BRIDGES.map(b => ({...b, dist: haversine(lat, lon, b.lat, b.lon)}))
+    .filter(b => b.dist <= 50)
+    .sort((a, b) => a.dist - b.dist);
+  const list = document.getElementById("bridgeList");
+  if (!nearby.length) {
+    list.innerHTML = "<div class='meta'>No known bridges within 50 miles.</div>";
+    return;
+  }
+  list.innerHTML = nearby.map(b => 
+    `<div class="bridge-item" onclick="selectBridge(${b.lat}, ${b.lon}, '${b.name.replace(/'/g, "\\'")}', ${b.clearance}, '${b.river}', ${b.mile})">
+      <strong>${b.name}</strong><br>
+      <span class="meta">${b.dist.toFixed(1)} mi · mile ${b.mile} · ${b.clearance} ft charted</span>
+    </div>`
+  ).join("");
+}
+
+function selectBridge(lat, lon, name, clearance, river, mile) {
+  setPin(lat, lon);
+  document.getElementById("bridgeName").value = name;
+  document.getElementById("charted").value = clearance;
+  document.getElementById("river").value = river;
+  document.getElementById("mile").value = mile;
+  updateArea();
+  compute();
+  document.getElementById("areaSub").textContent = "Selected " + name;
+}
+
 const PROFILES = [
   { name: "Bridge-clear", height: 46 },
   { name: "Bimini-up", height: 49 },
@@ -390,7 +454,7 @@ function useMyLocation() {
   }
   navigator.geolocation.getCurrentPosition(function(pos) {
     setPin(pos.coords.latitude, pos.coords.longitude);
-    document.getElementById("areaSub").textContent = "Fix " + pos.coords.latitude.toFixed(4) + ", " + pos.coords.longitude.toFixed(4) + ". Enter the river mile — the stretch names itself.";
+    document.getElementById("areaSub").textContent = "Fix " + pos.coords.latitude.toFixed(4) + ", " + pos.coords.longitude.toFixed(4) + ". Enter the river mile — the stretch names itself."; showNearbyBridges(pos.coords.latitude, pos.coords.longitude);
   }, function() {
     document.getElementById("areaSub").textContent = "Location denied. Enter the mile.";
   });
@@ -452,6 +516,20 @@ function startCheckout() {
   alert("Stripe checkout needs your publishable key and a backend session endpoint.");
 }
 function closePaywall() { document.getElementById("paywall").classList.remove("show"); }
+
+function useMyLocationForBridges() {
+  if (!navigator.geolocation) {
+    document.getElementById("bridgeList").innerHTML = "<div class='meta'>Location not available.</div>";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    setPin(pos.coords.latitude, pos.coords.longitude);
+    showNearbyBridges(pos.coords.latitude, pos.coords.longitude);
+  }, function() {
+    document.getElementById("bridgeList").innerHTML = "<div class='meta'>Location denied.</div>";
+  });
+}
+
 
 document.getElementById("river").addEventListener("change", updateArea);
 document.getElementById("mile").addEventListener("input", updateArea);
