@@ -76,6 +76,17 @@
   }
   .meta { font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
   #map { height: 260px; border-radius: 12px; border: 1px solid var(--line); margin: 8px 0; }
+  #map.map-unavailable { display:flex; align-items:center; justify-content:center; padding:16px; text-align:center; color:var(--muted); }
+  .follow-row { display:flex; align-items:flex-start; gap:8px; margin:10px 0; text-transform:none; letter-spacing:normal; font-size:0.85rem; }
+  .follow-row input { flex:0 0 auto; width:auto; margin:3px 0 0; }
+  .bridge-list { display:grid; gap:8px; margin-top:12px; }
+  .bridge-entry { display:flex; align-items:center; gap:12px; padding:12px; text-align:left; background:#20241a; color:var(--paper); border:1px solid var(--line); }
+  .bridge-clearance { flex:0 0 84px; border-radius:10px; padding:10px 6px; background:var(--yellow); color:var(--ink); text-align:center; font-family:var(--display); font-size:1.55rem; font-weight:700; }
+  .bridge-clearance small { display:block; font-family:var(--sans); font-size:0.58rem; letter-spacing:0.08em; text-transform:uppercase; }
+  .bridge-title { display:block; font-family:var(--display); font-size:1.35rem; line-height:1; }
+  .bridge-meta { display:block; margin-top:4px; color:var(--muted); font-size:0.75rem; font-weight:400; }
+  .datum-confirm { display:flex; align-items:flex-start; gap:8px; margin-top:8px; color:var(--warn); font-size:0.75rem; }
+  .datum-confirm input { flex:0 0 auto; width:auto; margin:2px 0 0; }
   .elev-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; }
   .elev-cell { background: var(--ink); border-radius: 8px; padding: 8px; text-align: center; }
   .elev-cell .v { font-family: var(--display); font-size: 1.1rem; font-weight: 700; }
@@ -103,31 +114,19 @@
   <div class="status-pill"><span class="dot"></span> Planning only</div>
 </header>
 
-<div class="card" id="areaCard">
-  <div class="kicker">Area of operations</div>
-  <div class="area-name" id="areaName">Finding the stretch</div>
-  <div class="area-sub" id="areaSub">Upper Mississippi, Lower Mississippi, Tennessee. The name follows the boat.</div>
-  <div class="row" style="margin-top:12px;">
-    <div>
-      <label>River</label>
-      <select id="river">
-        <option value="umr">Upper Miss</option>
-        <option value="lmr">Lower Miss</option>
-        <option value="tn">Tennessee</option>
-      </select>
-    </div>
-    <div>
-      <label>Mile</label>
-      <input type="number" id="mile" step="0.1" placeholder="e.g. 48.2">
-    </div>
+<div class="card" id="bridgeSearchCard">
+  <div class="kicker">Around this phone</div>
+  <div class="area-name" id="locationLabel">Location not set</div>
+  <div class="area-sub" id="locationStatus">Allow location access to find charted bridges nearby.</div>
+  <div class="profile-row" id="searchRadii" style="margin-top:12px;">
+    <button type="button" data-radius="15">15 mi</button>
+    <button type="button" data-radius="30" class="active">30 mi</button>
+    <button type="button" data-radius="50">50 mi</button>
   </div>
-  <button class="btn-ghost" onclick="useMyLocation()">Use my location</button>
-</div>
-
-<div class="card" id="nearbyCard">
-  <div class="kicker">Bridges within 50 miles</div>
-  <button class="btn-yellow" onclick="useMyLocationForBridges()">Find bridges near me</button>
-  <div id="bridgeList" style="margin-top:10px;"></div>
+  <button class="btn-yellow" onclick="useMyLocation()">Update from here</button>
+  <label class="follow-row"><input type="checkbox" id="followLocation">Follow this phone while I move; refresh the list as I travel.</label>
+  <div class="meta" id="bridgeStatus" aria-live="polite">Loading NOAA and USACE bridge catalog…</div>
+  <div class="bridge-list" id="bridgeResults"></div>
 </div>
 
 <div class="card" id="outCard">
@@ -166,6 +165,16 @@
       <input type="number" id="stage" step="0.01" value="354">
     </div>
   </div>
+  <label>Nearby USACE pool gauge</label>
+  <select id="poolStation" disabled>
+    <option value="">Choose a bridge to find nearby gauges</option>
+  </select>
+  <button class="btn-yellow" id="updatePoolButton" onclick="updatePoolStage()" disabled>Update pool</button>
+  <div class="meta" id="poolStageStatus">Live readings are available only when an official pool gauge is nearby.</div>
+  <label class="datum-confirm hidden" id="datumConfirmRow">
+    <input type="checkbox" id="datumConfirmed">
+    I checked that the gauge, bridge clearance, and project-pool reference use the same vertical datum.
+  </label>
   <button class="adv-toggle" onclick="toggleAdvanced()">Project pool & notes</button>
   <div id="advanced" class="hidden">
     <div class="row">
@@ -173,7 +182,10 @@
         <label>Project pool / chart ref (ft)</label>
         <input type="number" id="projectPool" step="0.01" value="359">
       </div>
-      <div></div>
+      <div>
+        <label>Reference datum</label>
+        <input type="text" id="poolDatum" placeholder="e.g. NGVD29">
+      </div>
     </div>
     <label>Bridge name</label>
     <input type="text" id="bridgeName" placeholder="e.g. Bill Emerson Memorial">
@@ -217,62 +229,6 @@
 </footer>
 
 <script>
-const BRIDGES = [
-  { name: "Kentucky Dam", river: "tn", mile: 22.4, lat: 37.013, lon: -88.269, clearance: 65 },
-  { name: "US 79 / Clifton Hwy", river: "tn", mile: 48.0, lat: 36.889, lon: -88.041, clearance: 55 },
-  { name: "Alvin C. York Bridge", river: "tn", mile: 67.5, lat: 36.672, lon: -88.012, clearance: 62 },
-  { name: "I-40 Bridge (Benton)", river: "tn", mile: 100.0, lat: 36.150, lon: -88.250, clearance: 70 },
-  { name: "US 70 Bridge", river: "tn", mile: 135.0, lat: 35.850, lon: -88.100, clearance: 58 },
-  { name: "Pickwick Landing Dam", river: "tn", mile: 206.7, lat: 35.064, lon: -88.249, clearance: 52 },
-  { name: "Cairo Bridge (US 60/62)", river: "umr", mile: 0.0, lat: 37.006, lon: -89.178, clearance: 45 },
-  { name: "Cape Girardeau Bridge", river: "umr", mile: 52.0, lat: 37.303, lon: -89.518, clearance: 68 },
-  { name: "Chester Bridge", river: "umr", mile: 109.9, lat: 37.903, lon: -89.836, clearance: 60 },
-  { name: "St. Louis Chain of Rocks", river: "umr", mile: 185.0, lat: 38.758, lon: -90.181, clearance: 55 },
-  { name: "Eads Bridge", river: "umr", mile: 180.0, lat: 38.629, lon: -90.183, clearance: 48 },
-  { name: "Memphis I-40 Bridge", river: "lmr", mile: 734.0, lat: 35.149, lon: -90.058, clearance: 65 },
-  { name: "Hernando de Soto Bridge", river: "lmr", mile: 736.6, lat: 35.155, lon: -90.065, clearance: 60 },
-  { name: "Vicksburg Bridge", river: "lmr", mile: 437.0, lat: 32.352, lon: -90.877, clearance: 55 },
-  { name: "Natchez Bridge", river: "lmr", mile: 363.0, lat: 31.560, lon: -91.403, clearance: 50 },
-  { name: "Pekin Bridge", river: "il", mile: 152.0, lat: 40.567, lon: -89.640, clearance: 52 },
-  { name: "Peoria Bridge", river: "il", mile: 162.0, lat: 40.693, lon: -89.589, clearance: 48 }
-];
-
-function haversine(lat1, lon1, lat2, lon2) {
-  const R = 3958.8;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-}
-
-function showNearbyBridges(lat, lon) {
-  const nearby = BRIDGES.map(b => ({...b, dist: haversine(lat, lon, b.lat, b.lon)}))
-    .filter(b => b.dist <= 50)
-    .sort((a, b) => a.dist - b.dist);
-  const list = document.getElementById("bridgeList");
-  if (!nearby.length) {
-    list.innerHTML = "<div class='meta'>No known bridges within 50 miles.</div>";
-    return;
-  }
-  list.innerHTML = nearby.map(b => 
-    `<div class="bridge-item" onclick="selectBridge(${b.lat}, ${b.lon}, '${b.name.replace(/'/g, "\\'")}', ${b.clearance}, '${b.river}', ${b.mile})">
-      <strong>${b.name}</strong><br>
-      <span class="meta">${b.dist.toFixed(1)} mi · mile ${b.mile} · ${b.clearance} ft charted</span>
-    </div>`
-  ).join("");
-}
-
-function selectBridge(lat, lon, name, clearance, river, mile) {
-  setPin(lat, lon);
-  document.getElementById("bridgeName").value = name;
-  document.getElementById("charted").value = clearance;
-  document.getElementById("river").value = river;
-  document.getElementById("mile").value = mile;
-  updateArea();
-  compute();
-  document.getElementById("areaSub").textContent = "Selected " + name;
-}
-
 const PROFILES = [
   { name: "Bridge-clear", height: 46 },
   { name: "Bimini-up", height: 49 },
@@ -338,36 +294,16 @@ const AREAS = {
   ]
 };
 
-const RIVER_LABEL = { umr: "Upper Mississippi", lmr: "Lower Mississippi", tn: "Tennessee" };
-const MILE_CAPTION = { umr: "above Cairo", lmr: "AHP", tn: "above Ohio" };
-
 let activeProfile = 0;
 let map, marker;
-
-function areaAt(river, mile) {
-  const list = AREAS[river] || [];
-  return list.find(a => mile >= a.down && mile < a.up) || null;
-}
-
-function updateArea() {
-  const river = document.getElementById("river").value;
-  const mile = parseFloat(document.getElementById("mile").value);
-  const nameEl = document.getElementById("areaName");
-  const subEl = document.getElementById("areaSub");
-  if (isNaN(mile)) {
-    nameEl.textContent = "Enter a mile";
-    subEl.textContent = RIVER_LABEL[river] + ". The name follows the boat.";
-    return;
-  }
-  const a = areaAt(river, mile);
-  if (a) {
-    nameEl.textContent = a.name;
-    subEl.textContent = RIVER_LABEL[river] + " · mile " + mile.toFixed(1) + " " + MILE_CAPTION[river];
-  } else {
-    nameEl.textContent = "Off the book";
-    subEl.textContent = "Mile " + mile.toFixed(1) + " is outside the charted stretches on " + RIVER_LABEL[river] + ".";
-  }
-}
+let bridgeFeatures = [];
+let poolStations = [];
+let userPosition = null;
+let selectedBridge = null;
+let searchRadius = 30;
+let locationWatchId = null;
+let liveStageNeedsConfirmation = false;
+const CWMS_API = "https://cwms-data.usace.army.mil/cwms-data";
 
 function renderProfiles() {
   const el = document.getElementById("profiles");
@@ -383,6 +319,230 @@ function renderProfiles() {
 
 function toggleAdvanced() {
   document.getElementById("advanced").classList.toggle("hidden");
+}
+
+function bridgePosition(feature) {
+  const coordinates = feature?.geometry?.coordinates;
+  return Array.isArray(coordinates) && coordinates.length >= 2 &&
+    Number.isFinite(Number(coordinates[0])) && Number.isFinite(Number(coordinates[1]))
+    ? { longitude: Number(coordinates[0]), latitude: Number(coordinates[1]) }
+    : null;
+}
+
+function milesBetween(a, b) {
+  const radians = degrees => degrees * Math.PI / 180;
+  const dLat = radians(b.latitude - a.latitude);
+  const dLon = radians(b.longitude - a.longitude);
+  const lat1 = radians(a.latitude);
+  const lat2 = radians(b.latitude);
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 3958.7613 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+async function loadBridgeCatalog() {
+  const status = document.getElementById("bridgeStatus");
+  try {
+    const response = await fetch("./data/bridges.geojson", { cache: "no-cache" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const catalog = await response.json();
+    if (catalog.type !== "FeatureCollection" || !Array.isArray(catalog.features)) {
+      throw new Error("The generated bridge catalog has an invalid format.");
+    }
+    bridgeFeatures = catalog.features.filter(feature => bridgePosition(feature));
+    status.textContent = bridgeFeatures.length.toLocaleString() +
+      " bridge features loaded from NOAA ENC and USACE IENC. Chart data may be incomplete.";
+    renderNearbyBridges();
+  } catch (error) {
+    status.textContent = "Bridge catalog unavailable: " + error.message +
+      ". The deployment data build must complete before nearby results can load.";
+  }
+}
+
+async function loadPoolStations() {
+  try {
+    const response = await fetch("./data/pool-stations.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const catalog = await response.json();
+    if (!Array.isArray(catalog.stations)) {
+      throw new Error("The generated pool-station catalog has an invalid format.");
+    }
+    poolStations = catalog.stations.filter(station =>
+      station.kind === "pool" &&
+      Number.isFinite(Number(station.latitude)) &&
+      Number.isFinite(Number(station.longitude))
+    );
+    if (selectedBridge) renderPoolStations();
+  } catch (error) {
+    document.getElementById("poolStageStatus").textContent =
+      "Pool-gauge catalog unavailable: " + error.message + ".";
+  }
+}
+
+function renderNearbyBridges() {
+  const results = document.getElementById("bridgeResults");
+  results.replaceChildren();
+  if (!userPosition) return;
+  const nearby = bridgeFeatures.map((feature, index) => {
+    const position = bridgePosition(feature);
+    return { feature, index, distance: milesBetween(userPosition, position) };
+  }).filter(item => item.distance <= searchRadius)
+    .sort((a, b) => a.distance - b.distance);
+
+  if (!nearby.length) {
+    results.textContent = "No charted bridge records within " + searchRadius +
+      " miles. This does not prove that no bridges are present.";
+    return;
+  }
+
+  nearby.forEach(({ feature, index, distance }) => {
+    const properties = feature.properties || {};
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "bridge-entry";
+    button.setAttribute("aria-pressed", String(selectedBridge === feature));
+    button.onclick = () => selectBridge(index);
+
+    const clearance = document.createElement("span");
+    clearance.className = "bridge-clearance";
+    const feet = properties.clearanceFt === null || properties.clearanceFt === undefined ||
+      properties.clearanceFt === "" ? NaN : Number(properties.clearanceFt);
+    clearance.textContent = Number.isFinite(feet) ? feet.toFixed(1) + " ft" : "N/A";
+    const clearanceLabel = document.createElement("small");
+    clearanceLabel.textContent = Number.isFinite(feet) ? "charted" : "clearance";
+    clearance.appendChild(clearanceLabel);
+
+    const details = document.createElement("span");
+    const title = document.createElement("span");
+    title.className = "bridge-title";
+    title.textContent = properties.name || "Unnamed bridge";
+    const meta = document.createElement("span");
+    meta.className = "bridge-meta";
+    meta.textContent = distance.toFixed(1) + " mi · " +
+      (properties.source || "chart source") + " · " +
+      (properties.clearanceDatum ? "datum " + properties.clearanceDatum : "datum unknown");
+    details.append(title, meta);
+    button.append(clearance, details);
+    results.appendChild(button);
+  });
+}
+
+function selectBridge(index) {
+  selectedBridge = bridgeFeatures[index];
+  const properties = selectedBridge.properties || {};
+  const clearance = properties.clearanceFt === null || properties.clearanceFt === undefined ||
+    properties.clearanceFt === "" ? NaN : Number(properties.clearanceFt);
+  document.getElementById("bridgeName").value = properties.name || "";
+  document.getElementById("source").value =
+    (properties.source || "Chart") + " " + (properties.chartCell || "") +
+    (properties.clearanceDatum ? " · datum " + properties.clearanceDatum : " · datum unknown");
+  document.getElementById("charted").value = Number.isFinite(clearance) ? clearance.toFixed(2) : "";
+  document.getElementById("stage").value = "";
+  document.getElementById("projectPool").value = "";
+  document.getElementById("poolDatum").value = "";
+  document.getElementById("datumConfirmed").checked = false;
+  document.getElementById("datumConfirmRow").classList.add("hidden");
+  document.getElementById("advanced").classList.remove("hidden");
+  liveStageNeedsConfirmation = false;
+  document.getElementById("poolStageStatus").textContent =
+    "Select a nearby pool gauge. Verify its datum and pool match before using the reading.";
+  renderPoolStations();
+  renderNearbyBridges();
+  compute();
+}
+
+function renderPoolStations() {
+  const select = document.getElementById("poolStation");
+  const updateButton = document.getElementById("updatePoolButton");
+  select.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = selectedBridge
+    ? "Choose a nearby USACE pool gauge"
+    : "Choose a bridge first";
+  select.appendChild(placeholder);
+
+  const bridge = bridgePosition(selectedBridge);
+  const nearby = bridge ? poolStations.map((station, index) => ({
+    station,
+    index,
+    distance: milesBetween(bridge, {
+      latitude: Number(station.latitude),
+      longitude: Number(station.longitude)
+    })
+  })).filter(item => item.distance <= 50)
+    .sort((a, b) => a.distance - b.distance) : [];
+
+  nearby.forEach(({ station, index, distance }) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = station.name + " · " + distance.toFixed(1) + " mi" +
+      (station.verticalDatum ? " · " + station.verticalDatum : " · datum unknown");
+    select.appendChild(option);
+  });
+  select.disabled = !nearby.length;
+  updateButton.disabled = !nearby.length;
+  if (!nearby.length && selectedBridge) {
+    document.getElementById("poolStageStatus").textContent =
+      "No USACE pool gauge was found within 50 miles. Current pool stage is unavailable.";
+  }
+}
+
+async function updatePoolStage() {
+  const station = poolStations[Number(document.getElementById("poolStation").value)];
+  const status = document.getElementById("poolStageStatus");
+  if (!station) {
+    status.textContent = "Select a nearby USACE pool gauge first.";
+    return;
+  }
+  liveStageNeedsConfirmation = false;
+  document.getElementById("stage").value = "";
+  document.getElementById("datumConfirmed").checked = false;
+  document.getElementById("datumConfirmRow").classList.add("hidden");
+  compute();
+  status.textContent = "Fetching live pool elevation from " + station.name + "…";
+  try {
+    const end = new Date();
+    const begin = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+    const query = new URLSearchParams({
+      office: station.office,
+      name: station.series,
+      unit: "SI",
+      begin: begin.toISOString(),
+      end: end.toISOString(),
+      "page-size": "1000"
+    });
+    const response = await fetch(CWMS_API + "/timeseries?" + query, {
+      headers: { Accept: "application/json;version=2" }
+    });
+    if (!response.ok) throw new Error("CWMS returned HTTP " + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data.values)) throw new Error("CWMS returned no time-series values.");
+    const latest = data.values.slice().reverse().find(value =>
+      Array.isArray(value) && value.length >= 2 &&
+      Number.isFinite(new Date(value[0]).getTime()) && Number.isFinite(Number(value[1]))
+    );
+    if (!latest) throw new Error("No numeric pool reading was returned.");
+    const timestamp = new Date(latest[0]).getTime();
+    const age = Date.now() - timestamp;
+    if (age > 24 * 60 * 60 * 1000 || age < 0) {
+      throw new Error("The latest pool reading is more than 24 hours old.");
+    }
+    if (data.units !== "m") throw new Error("CWMS returned unexpected units: " + data.units);
+    const feet = Number(latest[1]) * 3.28084;
+    document.getElementById("stage").value = feet.toFixed(2);
+    document.getElementById("poolDatum").value = station.verticalDatum || "unknown";
+    document.getElementById("datumConfirmed").checked = false;
+    document.getElementById("datumConfirmRow").classList.remove("hidden");
+    liveStageNeedsConfirmation = true;
+    status.textContent = feet.toFixed(2) + " ft · " + station.name + " · " +
+      new Date(timestamp).toLocaleString() + " · datum " +
+      (station.verticalDatum || "unknown") +
+      ". Confirm the bridge clearance and project-pool reference use this same datum before calculating.";
+    compute();
+  } catch (error) {
+    status.textContent = "Live pool update failed: " + error.message;
+  }
 }
 
 function band(ft) {
@@ -406,11 +566,23 @@ function compute() {
   const source = document.getElementById("source").value || "";
   const el = document.getElementById("clearanceVal");
   const sw = document.getElementById("statusWord");
+  if (liveStageNeedsConfirmation && !document.getElementById("datumConfirmed").checked) {
+    el.textContent = "--";
+    el.className = "hero-num";
+    sw.textContent = "DATUM CHECK";
+    sw.className = "status-word warn";
+    document.getElementById("equation").textContent =
+      "Confirm that the live gauge, bridge clearance, and project-pool reference use the same vertical datum before calculating.";
+    document.getElementById("meta").textContent = "";
+    return;
+  }
   if ([charted, stage, pool, boat].some(v => isNaN(v))) {
     el.textContent = "--";
     el.className = "hero-num";
     sw.textContent = "";
+    sw.className = "status-word";
     document.getElementById("equation").textContent = "Charted clearance, stage, project pool, and air draft are required.";
+    document.getElementById("meta").textContent = "";
     return;
   }
   const delta = stage - pool;
@@ -433,6 +605,12 @@ function compute() {
 }
 
 function initMap() {
+  if (!window.L) {
+    document.getElementById("map").classList.add("map-unavailable");
+    document.getElementById("map").textContent =
+      "Map tiles could not load. Nearby bridge search still works with location access.";
+    return;
+  }
   map = L.map("map", { zoomControl: true }).setView([36.12, -89.60], 11);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 19 }).addTo(map);
   L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", { attribution: "&copy; OpenSeaMap", maxZoom: 18 }).addTo(map);
@@ -440,24 +618,61 @@ function initMap() {
 }
 
 function setPin(lat, lon) {
+  userPosition = { latitude: lat, longitude: lon };
   document.getElementById("lat").value = lat.toFixed(5);
   document.getElementById("lon").value = lon.toFixed(5);
-  if (marker) marker.setLatLng([lat, lon]);
-  else marker = L.marker([lat, lon]).addTo(map);
-  map.setView([lat, lon], Math.max(map.getZoom(), 13));
+  if (map && window.L) {
+    if (marker) marker.setLatLng([lat, lon]);
+    else marker = L.marker([lat, lon]).addTo(map);
+    map.setView([lat, lon], Math.max(map.getZoom(), 13));
+  }
+  document.getElementById("locationLabel").textContent = "NEARBY BRIDGES";
+  document.getElementById("locationStatus").textContent =
+    "Search centered on " + lat.toFixed(4) + ", " + lon.toFixed(4) +
+    ". Bridge filtering runs in this browser.";
+  renderNearbyBridges();
 }
 
 function useMyLocation() {
+  const status = document.getElementById("locationStatus");
   if (!navigator.geolocation) {
-    document.getElementById("areaSub").textContent = "Location not available. Enter the mile.";
+    status.textContent = "Geolocation is unavailable in this browser. Tap the map to set a search location.";
     return;
   }
+  status.textContent = "Requesting your location…";
   navigator.geolocation.getCurrentPosition(function(pos) {
     setPin(pos.coords.latitude, pos.coords.longitude);
-    document.getElementById("areaSub").textContent = "Fix " + pos.coords.latitude.toFixed(4) + ", " + pos.coords.longitude.toFixed(4) + ". Enter the river mile — the stretch names itself."; showNearbyBridges(pos.coords.latitude, pos.coords.longitude);
-  }, function() {
-    document.getElementById("areaSub").textContent = "Location denied. Enter the mile.";
-  });
+    status.textContent = "Found " + pos.coords.latitude.toFixed(4) + ", " +
+      pos.coords.longitude.toFixed(4) +
+      ". Nearby search runs locally; map providers receive tile requests for this area.";
+    if (document.getElementById("followLocation").checked) startFollowingLocation();
+  }, function(error) {
+    status.textContent = error.code === error.PERMISSION_DENIED
+      ? "Location permission denied. Tap the map to choose a search location."
+      : "Could not get your location. Check device location settings or tap the map.";
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+
+function startFollowingLocation() {
+  if (!navigator.geolocation || locationWatchId !== null) return;
+  locationWatchId = navigator.geolocation.watchPosition(function(pos) {
+    setPin(pos.coords.latitude, pos.coords.longitude);
+    document.getElementById("locationStatus").textContent =
+      "Following " + pos.coords.latitude.toFixed(4) + ", " +
+      pos.coords.longitude.toFixed(4) +
+      ". Search runs locally; map providers receive tile requests for this area.";
+  }, function(error) {
+    document.getElementById("locationStatus").textContent = error.code === error.PERMISSION_DENIED
+      ? "Location permission denied. Nearby results are no longer updating."
+      : "Location updates failed. Nearby results show the last known position.";
+  }, { enableHighAccuracy: true, maximumAge: 30000 });
+}
+
+function stopFollowingLocation() {
+  if (locationWatchId !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(locationWatchId);
+  }
+  locationWatchId = null;
 }
 
 async function fetchElevation() {
@@ -497,11 +712,11 @@ function runTest() {
   document.getElementById("projectPool").value = 359;
   document.getElementById("boatHeight").value = 46;
   document.getElementById("margin").value = 0;
-  document.getElementById("river").value = "tn";
-  document.getElementById("mile").value = 100;
+  document.getElementById("datumConfirmed").checked = false;
+  document.getElementById("datumConfirmRow").classList.add("hidden");
+  liveStageNeedsConfirmation = false;
   activeProfile = 0;
   renderProfiles();
-  updateArea();
   compute();
   const v = parseFloat(document.getElementById("clearanceVal").textContent);
   const r = document.getElementById("testResult");
@@ -517,29 +732,42 @@ function startCheckout() {
 }
 function closePaywall() { document.getElementById("paywall").classList.remove("show"); }
 
-function useMyLocationForBridges() {
-  if (!navigator.geolocation) {
-    document.getElementById("bridgeList").innerHTML = "<div class='meta'>Location not available.</div>";
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(function(pos) {
-    setPin(pos.coords.latitude, pos.coords.longitude);
-    showNearbyBridges(pos.coords.latitude, pos.coords.longitude);
-  }, function() {
-    document.getElementById("bridgeList").innerHTML = "<div class='meta'>Location denied.</div>";
-  });
-}
-
-
-document.getElementById("river").addEventListener("change", updateArea);
-document.getElementById("mile").addEventListener("input", updateArea);
 ["charted","stage","projectPool","boatHeight","margin"].forEach(id => {
   document.getElementById(id).addEventListener("input", compute);
+});
+document.getElementById("datumConfirmed").addEventListener("change", compute);
+document.getElementById("poolStation").addEventListener("change", () => {
+  document.getElementById("stage").value = "";
+  document.getElementById("datumConfirmed").checked = false;
+  document.getElementById("datumConfirmRow").classList.add("hidden");
+  liveStageNeedsConfirmation = false;
+  document.getElementById("poolStageStatus").textContent =
+    "Update the selected gauge to get a fresh reading; verify the pool and datum.";
+  compute();
+});
+document.getElementById("searchRadii").addEventListener("click", event => {
+  const button = event.target.closest("button[data-radius]");
+  if (!button) return;
+  searchRadius = Number(button.dataset.radius);
+  document.querySelectorAll("#searchRadii button").forEach(candidate =>
+    candidate.classList.toggle("active", candidate === button)
+  );
+  renderNearbyBridges();
+});
+document.getElementById("followLocation").addEventListener("change", event => {
+  if (event.target.checked) {
+    if (userPosition) startFollowingLocation();
+    else useMyLocation();
+  } else {
+    stopFollowingLocation();
+  }
 });
 
 renderProfiles();
 compute();
 initMap();
+loadBridgeCatalog();
+loadPoolStations();
 </script>
 </body>
 </html>
