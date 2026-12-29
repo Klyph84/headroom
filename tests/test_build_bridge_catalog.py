@@ -1,7 +1,9 @@
 import unittest
+from unittest.mock import patch
 
 from scripts.build_bridge_catalog import (
     ChartCell,
+    build_pool_station_catalog,
     center_of_geometry,
     first_finite_number,
     normalize_feature,
@@ -81,6 +83,33 @@ class BridgeCatalogTests(unittest.TestCase):
     def test_location_falls_back_when_primary_coordinates_are_null(self):
         self.assertEqual(first_finite_number(None, "38.5"), 38.5)
         self.assertEqual(first_finite_number("", "not-a-number"), None)
+
+    def test_pool_catalog_keeps_working_offices_when_one_request_fails(self):
+        def catalog_entries(dataset, office, like):
+            if office == "BAD":
+                raise RuntimeError("HTTP 500")
+            if dataset == "LOCATIONS":
+                return [{"name": "POOL1", "latitude": 38.0, "longitude": -90.0}]
+            if "Pool" in like:
+                return [{"name": "POOL1.Pool.Elev.Inst.1Hour.0.0.TELEMETRY"}]
+            return []
+
+        with (
+            patch(
+                "scripts.build_bridge_catalog.fetch_json",
+                return_value={"offices": [{"name": "BAD"}, {"name": "GOOD"}]},
+            ),
+            patch(
+                "scripts.build_bridge_catalog.cwms_catalog_entries",
+                side_effect=catalog_entries,
+            ),
+        ):
+            stations, errors = build_pool_station_catalog()
+
+        self.assertEqual(len(stations), 1)
+        self.assertEqual(stations[0]["office"], "GOOD")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("BAD", errors[0])
 
 
 if __name__ == "__main__":

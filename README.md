@@ -15,7 +15,9 @@ workflow's manual dispatch.
   Other clearance units, missing values, and missing reference datums remain unknown.
 - Live readings are fetched from USACE CWMS for nearby pool-elevation stations.
   Coastal and Great Lakes live water levels are not included. A nearby gauge is not
-  automatically assumed to represent the selected bridge's pool.
+  automatically assumed to represent the selected bridge's pool. If CWMS catalog
+  requests fail, bridge results still publish and the app warns that the gauge list
+  may be incomplete.
 - The calculator requires the operator to provide the project-pool reference and
   confirm that the live reading, bridge clearance, and reference use the same
   vertical datum. Unknown values must be resolved from authoritative local sources.

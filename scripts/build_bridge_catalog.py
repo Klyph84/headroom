@@ -9,10 +9,10 @@ import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -105,7 +105,7 @@ def fetch_bytes(url: str, attempts: int = 3) -> bytes:
     raise RuntimeError(f"Could not download {url}") from last_error
 
 
-def fetch_json(url: str) -> Any:
+def fetch_json(url: str, attempts: int = 3) -> Any:
     request = urllib.request.Request(
         url,
         headers={
@@ -113,8 +113,25 @@ def fetch_json(url: str) -> Any:
             "User-Agent": "HeadroomBridgeCatalog/1.0",
         },
     )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            detail = error.read(500).decode("utf-8", errors="replace").strip()
+            last_error = RuntimeError(
+                f"CWMS HTTP {error.code} for {url}"
+                + (f": {detail}" if detail else "")
+            )
+            if error.code < 500 or attempt + 1 == attempts:
+                raise last_error from error
+        except (OSError, TimeoutError, ValueError) as error:
+            last_error = RuntimeError(f"CWMS response failed for {url}: {error}")
+            if attempt + 1 == attempts:
+                raise last_error from error
+        time.sleep(2**attempt)
+    raise RuntimeError(f"CWMS request failed for {url}") from last_error
 
 
 def parse_offices(payload: Any) -> list[str]:
@@ -151,18 +168,41 @@ def cwms_catalog_entries(dataset: str, office: str, like: str) -> list[dict[str,
             return entries
 
 
-def build_pool_station_catalog() -> list[dict[str, Any]]:
-    offices = parse_offices(fetch_json(f"{CWMS_API}/offices?has-data=true"))
+def build_pool_station_catalog() -> tuple[list[dict[str, Any]], list[str]]:
+    errors = []
+    try:
+        offices = parse_offices(fetch_json(f"{CWMS_API}/offices?has-data=true"))
+    except (OSError, TimeoutError, ValueError, RuntimeError) as error:
+        message = f"CWMS offices catalog unavailable: {error}"
+        print(message, flush=True)
+        return [], [message]
+
     stations: dict[tuple[str, str], dict[str, Any]] = {}
     for office in offices:
-        locations = cwms_catalog_entries("LOCATIONS", office, ".*")
+        try:
+            locations = cwms_catalog_entries("LOCATIONS", office, ".*")
+        except (OSError, TimeoutError, ValueError, RuntimeError) as error:
+            message = f"CWMS LOCATIONS catalog unavailable for {office}: {error}"
+            print(message, flush=True)
+            errors.append(message)
+            continue
         locations_by_name = {
             str(location.get("name")): location
             for location in locations
             if location.get("name")
         }
         for pattern in (r".*\.Pool\.Elev\.Inst\..*", r".*\.Stage\.Inst\..*"):
-            for series in cwms_catalog_entries("TIMESERIES", office, pattern):
+            try:
+                series_entries = cwms_catalog_entries("TIMESERIES", office, pattern)
+            except (OSError, TimeoutError, ValueError, RuntimeError) as error:
+                message = (
+                    f"CWMS TIMESERIES catalog unavailable for {office} "
+                    f"({pattern}): {error}"
+                )
+                print(message, flush=True)
+                errors.append(message)
+                continue
+            for series in series_entries:
                 series_name = str(series.get("name") or "")
                 location_name = series_name.split(".", 1)[0]
                 location = locations_by_name.get(location_name)
@@ -198,7 +238,10 @@ def build_pool_station_catalog() -> list[dict[str, Any]]:
                     ).strip()
                     or None,
                 }
-    return sorted(stations.values(), key=lambda station: (station["office"], station["series"]))
+    return (
+        sorted(stations.values(), key=lambda station: (station["office"], station["series"])),
+        errors,
+    )
 
 
 def safe_extract(archive: zipfile.ZipFile, destination: Path) -> None:
@@ -380,6 +423,7 @@ def build_catalog(
         raise RuntimeError(
             "No bridge features were extracted from the NOAA or USACE chart cells."
         )
+    pool_stations, pool_station_errors = build_pool_station_catalog()
 
     catalog = {
         "type": "FeatureCollection",
@@ -390,6 +434,13 @@ def build_catalog(
         ],
         "features": sorted(unique_features.values(), key=lambda item: item["id"]),
     }
+    stations = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "source": f"{CWMS_API}/",
+        "stations": pool_stations,
+        "errors": pool_station_errors,
+    }
+
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = output.with_name(output.name + ".tmp")
     temporary_output.write_text(
@@ -399,11 +450,6 @@ def build_catalog(
     os.replace(temporary_output, output)
     print(f"Wrote {len(catalog['features'])} bridge features to {output}")
 
-    stations = {
-        "generatedAt": datetime.now(timezone.utc).isoformat(),
-        "source": f"{CWMS_API}/",
-        "stations": build_pool_station_catalog(),
-    }
     station_output.parent.mkdir(parents=True, exist_ok=True)
     temporary_stations = station_output.with_name(station_output.name + ".tmp")
     temporary_stations.write_text(
@@ -412,6 +458,12 @@ def build_catalog(
     )
     os.replace(temporary_stations, station_output)
     print(f"Wrote {len(stations['stations'])} CWMS stations to {station_output}")
+    if pool_station_errors:
+        print(
+            f"CWMS pool-station catalog is partial; "
+            f"{len(pool_station_errors)} catalog requests failed.",
+            flush=True,
+        )
 
 
 def main() -> None:
