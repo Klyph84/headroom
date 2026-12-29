@@ -66,6 +66,7 @@ class BridgeCatalogTests(unittest.TestCase):
         self.assertIsNone(normalized["properties"]["clearanceFt"])
 
     def test_non_https_or_non_authority_downloads_are_rejected(self):
+        validate_chart_url("https://www.charts.noaa.gov/ENCs/US5A.zip")
         with self.assertRaises(ValueError):
             validate_chart_url("http://charts.noaa.gov/ENCs/US5A.zip")
         with self.assertRaises(ValueError):
