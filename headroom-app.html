@@ -298,6 +298,7 @@ let activeProfile = 0;
 let map, marker;
 let bridgeFeatures = [];
 let poolStations = [];
+let poolCatalogIssueCount = 0;
 let userPosition = null;
 let selectedBridge = null;
 let searchRadius = 30;
@@ -367,11 +368,20 @@ async function loadPoolStations() {
     if (!Array.isArray(catalog.stations)) {
       throw new Error("The generated pool-station catalog has an invalid format.");
     }
+    if (catalog.errors !== undefined && !Array.isArray(catalog.errors)) {
+      throw new Error("The generated pool-station error list has an invalid format.");
+    }
+    poolCatalogIssueCount = (catalog.errors || []).length;
     poolStations = catalog.stations.filter(station =>
       station.kind === "pool" &&
       Number.isFinite(Number(station.latitude)) &&
       Number.isFinite(Number(station.longitude))
     );
+    if (poolCatalogIssueCount) {
+      document.getElementById("poolStageStatus").textContent =
+        "USACE gauge catalog is partial (" + poolCatalogIssueCount +
+        " requests failed); nearby stations may be missing.";
+    }
     if (selectedBridge) renderPoolStations();
   } catch (error) {
     document.getElementById("poolStageStatus").textContent =
@@ -482,7 +492,13 @@ function renderPoolStations() {
   });
   select.disabled = !nearby.length;
   updateButton.disabled = !nearby.length;
-  if (!nearby.length && selectedBridge) {
+  if (selectedBridge && poolCatalogIssueCount) {
+    document.getElementById("poolStageStatus").textContent = nearby.length
+      ? "USACE gauge catalog is partial (" + poolCatalogIssueCount +
+        " requests failed); verify pool and datum match."
+      : "No listed USACE pool gauge within 50 miles; the catalog is partial (" +
+        poolCatalogIssueCount + " requests failed), so coverage is incomplete.";
+  } else if (!nearby.length && selectedBridge) {
     document.getElementById("poolStageStatus").textContent =
       "No USACE pool gauge was found within 50 miles. Current pool stage is unavailable.";
   }
@@ -742,7 +758,8 @@ document.getElementById("poolStation").addEventListener("change", () => {
   document.getElementById("datumConfirmRow").classList.add("hidden");
   liveStageNeedsConfirmation = false;
   document.getElementById("poolStageStatus").textContent =
-    "Update the selected gauge to get a fresh reading; verify the pool and datum.";
+    "Update the selected gauge to get a fresh reading; verify the pool and datum." +
+    (poolCatalogIssueCount ? " Gauge catalog is partial." : "");
   compute();
 });
 document.getElementById("searchRadii").addEventListener("click", event => {
