@@ -25,7 +25,7 @@ from xml.etree import ElementTree
 NOAA_CATALOG = "https://charts.noaa.gov/ENCs/ENCProdCat.xml"
 IENC_CATALOG = "https://ienccloud.us/ienc/products/catalog/IENCU37ProductsCatalog.xml"
 CWMS_API = "https://cwms-data.usace.army.mil/cwms-data"
-ALLOWED_CHART_HOSTS = {"charts.noaa.gov", "ienccloud.us"}
+ALLOWED_CHART_HOSTS = {"charts.noaa.gov", "www.charts.noaa.gov", "ienccloud.us"}
 METERS_TO_FEET = 3.28084
 
 
