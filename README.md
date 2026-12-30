@@ -10,9 +10,11 @@ workflow's manual dispatch.
 
 - Chart cells and bridge attributes come from the NOAA ENC and USACE IENC product
   catalogs. Coverage and attributes vary by chart; this is not a complete or
-  authoritative bridge inventory.
-- Clearance is shown only when the chart's unit is explicitly identified as meters.
-  Other clearance units, missing values, and missing reference datums remain unknown.
+  authoritative bridge inventory. When the chart has no bridge name, the app shows
+  that explicitly along with the chart-cell and feature references and coordinates.
+- Clearance is converted using the chart's S-57 `DSPM_HUNI` metadata, falling back
+  to `M_UNIT.HUNITS` when available. Metres are converted to feet, charted feet are
+  shown as feet, and unsupported or missing units remain unknown.
 - Live readings are fetched from USACE CWMS for nearby pool-elevation stations.
   Coastal and Great Lakes live water levels are not included. A nearby gauge is not
   automatically assumed to represent the selected bridge's pool. If CWMS catalog

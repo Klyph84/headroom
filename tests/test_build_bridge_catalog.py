@@ -1,11 +1,17 @@
+import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.build_bridge_catalog import (
     ChartCell,
     build_pool_station_catalog,
+    chart_height_unit,
     center_of_geometry,
     first_finite_number,
+    height_unit,
     normalize_feature,
     parse_ienc_catalog,
     parse_noaa_catalog,
@@ -41,7 +47,7 @@ class BridgeCatalogTests(unittest.TestCase):
             [ChartCell("USACE IENC", "U37OH", "https://ienccloud.us/charts/U37OH.zip")],
         )
 
-    def test_normalization_converts_only_known_meter_clearances(self):
+    def test_normalization_uses_chart_units_for_clearance_conversion(self):
         cell = ChartCell("NOAA ENC", "US5A", "https://charts.noaa.gov/ENCs/US5A.zip")
         feature = {
             "id": "bridge-1",
@@ -49,23 +55,81 @@ class BridgeCatalogTests(unittest.TestCase):
             "properties": {
                 "OBJNAM": "Example Bridge",
                 "VERCLR": "10",
-                "HUNITS": "1",
+                "HUNITS": "2",
                 "VERDAT": "local datum",
             },
+        }
+
+        normalized = normalize_feature(feature, cell, "m")
+
+        self.assertIsNotNone(normalized)
+        assert normalized is not None
+        self.assertEqual(normalized["properties"]["name"], "Example Bridge")
+        self.assertEqual(normalized["properties"]["clearanceFt"], 32.81)
+        self.assertEqual(normalized["properties"]["clearanceUnit"], "m")
+        self.assertEqual(normalized["properties"]["clearanceDatum"], "local datum")
+
+        normalized = normalize_feature(feature, cell, "ft")
+        assert normalized is not None
+        self.assertEqual(normalized["properties"]["clearanceFt"], 10)
+        self.assertEqual(normalized["properties"]["clearanceUnit"], "ft")
+
+    def test_unknown_chart_units_keep_clearance_unknown(self):
+        cell = ChartCell("NOAA ENC", "US5A", "https://charts.noaa.gov/ENCs/US5A.zip")
+        feature = {
+            "geometry": {"type": "Point", "coordinates": [-90, 38]},
+            "properties": {"VERCLR": "10", "HUNITS": "1"},
         }
 
         normalized = normalize_feature(feature, cell)
 
         self.assertIsNotNone(normalized)
         assert normalized is not None
-        self.assertEqual(normalized["properties"]["name"], "Example Bridge")
-        self.assertEqual(normalized["properties"]["clearanceFt"], 32.81)
-        self.assertEqual(normalized["properties"]["clearanceDatum"], "local datum")
-
-        feature["properties"]["HUNITS"] = "2"
-        normalized = normalize_feature(feature, cell)
-        assert normalized is not None
         self.assertIsNone(normalized["properties"]["clearanceFt"])
+        self.assertEqual(normalized["properties"]["clearanceUnit"], "unknown")
+        self.assertEqual(normalized["properties"]["name"], "")
+
+    def test_height_unit_maps_only_supported_chart_codes(self):
+        self.assertEqual(height_unit(1), "m")
+        self.assertEqual(height_unit("2"), "ft")
+        self.assertIsNone(height_unit("3"))
+        self.assertIsNone(height_unit(None))
+
+    def test_chart_unit_reads_dspm_then_falls_back_to_m_unit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workdir = Path(temporary)
+            source_path = workdir / "chart.000"
+
+            def export_metadata(command, **_kwargs):
+                output_path = Path(command[3])
+                layer = command[-1]
+                code = 3 if layer == "DSID" else 2
+                output_path.write_text(
+                    json.dumps(
+                        {
+                            "features": [
+                                {
+                                    "properties": {
+                                        "DSPM_HUNI" if layer == "DSID" else "HUNITS": code
+                                    }
+                                }
+                            ]
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(command, 0, stderr="")
+
+            with patch(
+                "scripts.build_bridge_catalog.subprocess.run",
+                side_effect=export_metadata,
+            ) as run:
+                unit = chart_height_unit(
+                    source_path, ["BRIDGE", "DSID", "M_UNIT"], "ogr2ogr", workdir
+                )
+
+        self.assertEqual(unit, "ft")
+        self.assertEqual(run.call_count, 2)
 
     def test_non_https_or_non_authority_downloads_are_rejected(self):
         validate_chart_url("https://www.charts.noaa.gov/ENCs/US5A.zip")
