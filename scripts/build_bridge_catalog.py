@@ -191,7 +191,7 @@ def build_pool_station_catalog() -> tuple[list[dict[str, Any]], list[str]]:
             for location in locations
             if location.get("name")
         }
-        pattern = r".*\.Pool\.Elev\.Inst\..*"
+        pattern = r".*Pool.*\.Stage\.Inst\..*"
         try:
             series_entries = cwms_catalog_entries("TIMESERIES", office, pattern)
         except (OSError, TimeoutError, ValueError, RuntimeError) as error:
@@ -205,6 +205,8 @@ def build_pool_station_catalog() -> tuple[list[dict[str, Any]], list[str]]:
         for series in series_entries:
             series_name = str(series.get("name") or "")
             location_name = series_name.split(".", 1)[0]
+            if "pool" not in location_name.casefold():
+                continue
             location = locations_by_name.get(location_name)
             if not location:
                 continue

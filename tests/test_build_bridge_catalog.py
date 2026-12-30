@@ -89,9 +89,9 @@ class BridgeCatalogTests(unittest.TestCase):
             if office == "BAD":
                 raise RuntimeError("HTTP 500")
             if dataset == "LOCATIONS":
-                return [{"name": "POOL1", "latitude": 38.0, "longitude": -90.0}]
-            if "Pool" in like:
-                return [{"name": "POOL1.Pool.Elev.Inst.1Hour.0.0.TELEMETRY"}]
+                return [{"name": "POOL1-Pool", "latitude": 38.0, "longitude": -90.0}]
+            if "Stage" in like:
+                return [{"name": "POOL1-Pool.Stage.Inst.1Hour.0.0.TELEMETRY"}]
             return []
 
         with (
@@ -116,7 +116,7 @@ class BridgeCatalogTests(unittest.TestCase):
                 for call in catalog_entries_mock.call_args_list
                 if call.args[0] == "TIMESERIES"
             ],
-            [r".*\.Pool\.Elev\.Inst\..*"],
+            [r".*Pool.*\.Stage\.Inst\..*"],
         )
 
 
