@@ -425,10 +425,17 @@ function renderNearbyBridges() {
     const details = document.createElement("span");
     const title = document.createElement("span");
     title.className = "bridge-title";
-    title.textContent = properties.name || "Unnamed bridge";
+    title.textContent = properties.name || "Bridge (name not in chart)";
     const meta = document.createElement("span");
     meta.className = "bridge-meta";
-    meta.textContent = distance.toFixed(1) + " mi · " +
+    const coordinates = bridgePosition(feature);
+    const chartReference = [
+      properties.chartCell,
+      properties.chartFeatureId ? "feature " + properties.chartFeatureId : ""
+    ].filter(Boolean).join(" · ");
+    meta.textContent = (chartReference ? chartReference + " · " : "") +
+      coordinates.latitude.toFixed(4) + ", " + coordinates.longitude.toFixed(4) + " · " +
+      distance.toFixed(1) + " mi · " +
       (properties.source || "chart source") + " · " +
       (properties.clearanceDatum ? "datum " + properties.clearanceDatum : "datum unknown");
     details.append(title, meta);
@@ -442,7 +449,8 @@ function selectBridge(index) {
   const properties = selectedBridge.properties || {};
   const clearance = properties.clearanceFt === null || properties.clearanceFt === undefined ||
     properties.clearanceFt === "" ? NaN : Number(properties.clearanceFt);
-  document.getElementById("bridgeName").value = properties.name || "";
+  document.getElementById("bridgeName").value =
+    properties.name || "Bridge (name not in chart)";
   document.getElementById("source").value =
     (properties.source || "Chart") + " " + (properties.chartCell || "") +
     (properties.clearanceDatum ? " · datum " + properties.clearanceDatum : " · datum unknown");

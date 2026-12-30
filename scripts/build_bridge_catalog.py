@@ -296,8 +296,52 @@ def first_finite_number(*values: Any) -> float | None:
     )
 
 
+def height_unit(value: Any) -> str | None:
+    unit_code = str(value or "").strip()
+    return {"1": "m", "2": "ft"}.get(unit_code)
+
+
+def chart_height_unit(
+    source_path: Path, layer_names: list[str], ogr2ogr: str, workdir: Path
+) -> str | None:
+    for layer_name, field_name in (("DSID", "DSPM_HUNI"), ("M_UNIT", "HUNITS")):
+        if not any(name.casefold() == layer_name.casefold() for name in layer_names):
+            continue
+        output_path = workdir / f"{source_path.stem}-{layer_name.lower()}.geojson"
+        converted = subprocess.run(
+            [
+                ogr2ogr,
+                "-f",
+                "GeoJSON",
+                str(output_path),
+                "-oo",
+                "UPDATES=APPLY",
+                str(source_path),
+                layer_name,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if converted.returncode:
+            raise RuntimeError(
+                f"ogr2ogr failed reading {layer_name} metadata for "
+                f"{source_path.name}: {converted.stderr.strip()}"
+            )
+        metadata = json.loads(output_path.read_text(encoding="utf-8"))
+        for feature in metadata.get("features", []):
+            properties = {
+                str(key).upper(): value
+                for key, value in (feature.get("properties") or {}).items()
+            }
+            unit = height_unit(properties.get(field_name))
+            if unit:
+                return unit
+    return None
+
+
 def normalize_feature(
-    feature: dict[str, Any], cell: ChartCell
+    feature: dict[str, Any], cell: ChartCell, chart_unit: str | None = None
 ) -> dict[str, Any] | None:
     center = center_of_geometry(feature.get("geometry"))
     if center is None:
@@ -307,10 +351,12 @@ def normalize_feature(
         for key, value in (feature.get("properties") or {}).items()
     }
     raw_clearance = finite_number(properties.get("VERCLR"))
-    units = str(properties.get("HUNITS") or "").strip()
-    clearance_ft = (
-        raw_clearance * METERS_TO_FEET if raw_clearance is not None and units == "1" else None
-    )
+    units = chart_unit if chart_unit in {"m", "ft"} else None
+    clearance_ft = None
+    if raw_clearance is not None and units == "m":
+        clearance_ft = raw_clearance * METERS_TO_FEET
+    elif raw_clearance is not None and units == "ft":
+        clearance_ft = raw_clearance
     name = str(
         properties.get("OBJNAM")
         or properties.get("NOBJNM")
@@ -324,13 +370,13 @@ def normalize_feature(
         "id": f"{cell.source}:{identity}",
         "geometry": {"type": "Point", "coordinates": [center[0], center[1]]},
         "properties": {
-            "name": name or "Unnamed bridge",
+            "name": name,
             "source": cell.source,
             "chartCell": cell.name,
             "chartFeatureId": feature_id or None,
             "clearanceFt": round(clearance_ft, 2) if clearance_ft is not None else None,
             "clearanceRaw": raw_clearance,
-            "clearanceUnit": "m" if units == "1" else "unknown",
+            "clearanceUnit": units or "unknown",
             "clearanceDatum": str(properties.get("VERDAT") or "").strip() or None,
         },
     }
@@ -362,6 +408,7 @@ def bridge_features_from_cell(
             layer_names = re.findall(r"^\s*\d+:\s*([^\s(]+)", info.stdout, re.MULTILINE)
             if not any(name.casefold() == "bridge" for name in layer_names):
                 continue
+            chart_unit = chart_height_unit(source_path, layer_names, ogr2ogr, workdir)
             output_path = workdir / f"{source_path.stem}.geojson"
             converted = subprocess.run(
                 [
@@ -390,7 +437,9 @@ def bridge_features_from_cell(
             features.extend(
                 normalized
                 for feature in data.get("features", [])
-                if (normalized := normalize_feature(feature, cell)) is not None
+                if (
+                    normalized := normalize_feature(feature, cell, chart_unit)
+                ) is not None
             )
         return features
 
